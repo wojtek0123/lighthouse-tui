@@ -127,7 +127,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.showModal = false
 		return m, nil
 	case EnteredURLMsg:
-		//nolint:gosec // TODO: handle cancellation
+		// TODO: handle cancellation
+		//nolint:gosec
 		ctx, cancel := context.WithCancel(context.Background())
 		cmd := &runningCmd{ctx: ctx, cancel: cancel}
 
