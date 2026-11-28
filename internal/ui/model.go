@@ -254,7 +254,7 @@ func (m *Model) openReport(id uuid.UUID) tea.Cmd {
 
 	return func() tea.Msg {
 		return OpenReportMsg{
-			Report: r,
+			Report: *r,
 		}
 	}
 }
