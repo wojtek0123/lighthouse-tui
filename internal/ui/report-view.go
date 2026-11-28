@@ -3,7 +3,6 @@ package ui
 import (
 	"cmp"
 	"fmt"
-	"log"
 	"maps"
 	"slices"
 	"strconv"
