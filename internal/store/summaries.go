@@ -86,8 +86,6 @@ func (s *SummaryStore) List() (Summaries, error) {
 		summaries = append(summaries, summary)
 	}
 
-	log.Printf("summaries length: %d", len(summaries))
-
 	return summaries, nil
 }
 

@@ -42,8 +42,6 @@ type LighthouseMsg struct {
 func getLighthouseReport(cmd *runningCmd, url string) tea.Cmd {
 	data, err := report.RunLighthouse(cmd.ctx, url)
 
-	log.Printf("started getting report for %s", url)
-
 	return func() tea.Msg {
 		if err != nil {
 			return LighthouseMsg{
