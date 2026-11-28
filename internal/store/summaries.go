@@ -3,10 +3,12 @@ package store
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 	"uuid"
 )
@@ -58,7 +60,7 @@ func (s *SummaryStore) Save(summary *Summary) error {
 
 // List returns slice of summaries which are saved on local disk.
 func (s *SummaryStore) List() (Summaries, error) {
-	entries, err := os.ReadDir(filepath.Join(s.dir, "*.summary.json"))
+	entries, err := os.ReadDir(s.dir)
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to read summary files at application directory %w", err)
@@ -70,19 +72,21 @@ func (s *SummaryStore) List() (Summaries, error) {
 
 	summaries := make(Summaries, 0, len(entries))
 
-	for _, entry := range entries {
-		if entry.IsDir() {
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".summary.json") {
 			continue
 		}
 
-		summary, err := s.Load(filepath.Join(s.dir, entry.Name()))
+		summary, err := s.Load(e.Name())
 
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("summary read: %w", err)
 		}
 
 		summaries = append(summaries, summary)
 	}
+
+	log.Printf("summaries length: %d", len(summaries))
 
 	return summaries, nil
 }

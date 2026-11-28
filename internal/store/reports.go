@@ -39,26 +39,26 @@ func (s *ReportStore) Save(id uuid.UUID, data []byte) error {
 }
 
 // Delete delets report from local disk. Make sure you deleted a report summary of this report.
-func (s *ReportStore) Delete(id string) error {
-	if err := os.Remove(filepath.Join(s.dir, id+".report.json")); err != nil {
+func (s *ReportStore) Delete(id uuid.UUID) error {
+	if err := os.Remove(filepath.Join(s.dir, id.String()+".report.json")); err != nil {
 		return fmt.Errorf("failed to delete report with %s ID %w", id, err)
 	}
 	return nil
 }
 
 // Load reads report from local disk based on ID.
-func (s *ReportStore) Load(id uuid.UUID) (*report.Report, error) {
+func (s *ReportStore) Load(id uuid.UUID) (report.Report, error) {
 	data, err := os.ReadFile(filepath.Join(s.dir, id.String()+".report.json"))
 
 	if err != nil {
-		return nil, fmt.Errorf("read report %s: %w", id, err)
+		return report.Report{}, fmt.Errorf("read report %s: %w", id, err)
 	}
 
 	var r report.Report
 
 	if err := json.Unmarshal(data, &r); err != nil {
-		return nil, fmt.Errorf("unmarshal report %s: %w", id, err)
+		return report.Report{}, fmt.Errorf("unmarshal report %s: %w", id, err)
 	}
 
-	return &r, nil
+	return r, nil
 }

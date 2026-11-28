@@ -3,6 +3,7 @@ package ui
 import (
 	"cmp"
 	"fmt"
+	"log"
 	"maps"
 	"slices"
 	"strconv"
@@ -39,9 +40,11 @@ type LighthouseMsg struct {
 }
 
 func getLighthouseReport(cmd *runningCmd, url string) tea.Cmd {
-	return func() tea.Msg {
-		data, err := report.RunLighthouse(cmd.ctx, url)
+	data, err := report.RunLighthouse(cmd.ctx, url)
 
+	log.Printf("started getting report for %s", url)
+
+	return func() tea.Msg {
 		if err != nil {
 			return LighthouseMsg{
 				URL:    url,
@@ -147,47 +150,12 @@ func (v ReportView) Update(msg tea.Msg) (ReportView, tea.Cmd) {
 		v.height = msg.height
 		v.updateTableHeight()
 		v.table.SetWidth(msg.width)
-	case ActivePaneMsg:
-		// TODO: potencial improvement
-		active := msg.pane == resultPane
-		v.tabs.SetFocus(active)
-		v.active = active
-		v.table.Focus()
-		return v, nil
-	case SelectReportMsg:
-		r, err := v.reportStore.Load(msg.ID)
+	case OpenReportMsg:
+		err := v.initView(msg.Report)
 
 		if err != nil {
 			return v, ThrowError(err)
 		}
-
-		err = v.initView(*r)
-
-		if err != nil {
-			return v, ThrowError(err)
-		}
-
-		// case HostnameSelectedMsg:
-		// 	v.hostname = msg.hostname
-		// 	v.reportName = ""
-		// case ReportSelectedMsg:
-		// 	if v.hostname != "" {
-		// 		v.reportName = msg.reportName
-		//
-		// 		report, err := report.GetReport(v.hostname, v.reportName)
-		//
-		// 		if err != nil {
-		// 			v.err = err
-		// 		}
-		//
-		// 		err = v.initView(*report)
-		//
-		// 		if err != nil {
-		// 			v.err = err
-		// 		}
-		//
-		// 		return v, nil
-		// 	}
 	}
 
 	v.table, cmd = v.table.Update(msg)
@@ -214,7 +182,7 @@ func (v *ReportView) initView(report report.Report) error {
 	err := v.buildAudits()
 
 	if err != nil {
-		return fmt.Errorf("failed to build audits %w", err)
+		return fmt.Errorf("audit building: %w", err)
 	}
 
 	return nil

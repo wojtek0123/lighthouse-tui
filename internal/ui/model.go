@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"log"
 	"time"
 	"uuid"
 
@@ -17,12 +18,6 @@ const (
 	minTerminalHeight int = 20
 )
 
-const (
-	hostnamesPane Pane = iota
-	reportsPane
-	resultPane
-)
-
 var (
 	activeBorderColor   = lipgloss.Color("62")  // Indigo/Purple.
 	inactiveBorderColor = lipgloss.Color("240") // Dark Gray.
@@ -35,9 +30,6 @@ type runningCmd struct {
 	cancel context.CancelFunc
 }
 
-// Pane indicates active pane.
-type Pane int
-
 // ReportViewSizeMsg is a Bubble Tea message dispatched when result view size is changed.
 type ReportViewSizeMsg struct {
 	width, height int
@@ -48,9 +40,9 @@ type SummariesLoadedMsg struct {
 	summaries store.Summaries
 }
 
-// ActivePaneMsg is a Bubble Tea message dispatched when active pane changed.
-type ActivePaneMsg struct {
-	pane Pane
+// OpenReportMsg is a Bubble Tea message dispatched when report is opened.
+type OpenReportMsg struct {
+	Report report.Report
 }
 
 // Model represents app main type.
@@ -62,8 +54,8 @@ type Model struct {
 	reportsStore   *store.ReportStore
 	summariesStore *store.SummaryStore
 
-	showModal bool
-	focused   Pane
+	showModal  bool
+	showReport bool
 
 	ready  bool
 	width  int
@@ -79,7 +71,6 @@ func InitialModel(dir string) Model {
 	return Model{
 		reportListView: NewReportListView(),
 		reportView:     NewReportView(reportStore),
-		focused:        hostnamesPane,
 		modal:          NewURLModal(),
 		ready:          false,
 		reportsStore:   reportStore,
@@ -115,22 +106,22 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case "ctrl+c", "q":
 			return m, tea.Quit
-		case "tab":
-			if m.focused == 2 {
-				m.focused = hostnamesPane
-			} else {
-				m.focused++
-			}
-
-			return m, m.setActivePane(m.focused)
-		case "shift+tab":
-			if m.focused == 0 {
-				m.focused = resultPane
-			} else {
-				m.focused--
-			}
-
-			return m, m.setActivePane(m.focused)
+			// case "tab":
+			// 	if m.focused == 2 {
+			// 		m.focused = hostnamesPane
+			// 	} else {
+			// 		m.focused++
+			// 	}
+			//
+			// 	return m, m.setActivePane(m.focused)
+			// case "shift+tab":
+			// 	if m.focused == 0 {
+			// 		m.focused = resultPane
+			// 	} else {
+			// 		m.focused--
+			// 	}
+			//
+			// 	return m, m.setActivePane(m.focused)
 		}
 	case CloseModalMsg:
 		m.showModal = false
@@ -150,8 +141,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// 	return m, tea.Batch(getLighthouseReport(cmd, msg.URL), m.hostnamesView.spinner.Tick)
 	case LighthouseMsg:
 		if msg.err != nil {
-			m.error = msg.err
-			return m, nil
+			return m, ThrowError(msg.err)
 		}
 
 		r, err := report.Parse(msg.output)
@@ -160,11 +150,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, ThrowError(err)
 		}
 
-		createdAt, err := time.Parse("", r.FetchTime)
+		createdAt, err := time.Parse(time.RFC3339, r.FetchTime)
 
 		if err != nil {
-			m.error = msg.err
-			return m, nil
+			return m, ThrowError(err)
 		}
 
 		id := uuid.NewV7()
@@ -187,6 +176,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, ThrowError(err)
 		}
 
+		// TODO: handle savings fail. Delete report.
 		err = m.summariesStore.Save(&summary)
 
 		if err != nil {
@@ -195,9 +185,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		m.reportView.SetReport(r)
 
-		return m, tea.Batch(cmds...)
+		log.Print("all good")
+		// TODO: config option: open_after_run = auto | ask | never
+		return m, nil
 	case tea.WindowSizeMsg:
 		m.setWindowSize(msg.Width, msg.Height)
+	case errMsg:
+		m.error = msg.err
+		return m, nil
+	case SelectReportMsg:
+		m.showReport = true
+		return m, m.openReport(msg.ID)
 	}
 
 	if m.showModal {
@@ -242,7 +240,11 @@ func (m Model) View() tea.View {
 	if m.showModal {
 		v.SetContent(m.modal.View(m.width, m.height))
 	} else {
-		v.SetContent(m.reportListView.View())
+		if m.showReport {
+			v.SetContent(m.reportView.View())
+		} else {
+			v.SetContent(m.reportListView.View())
+		}
 	}
 
 	return v
@@ -255,13 +257,16 @@ func (m *Model) setWindowSize(w, h int) {
 	m.reportListView.SetSize(w, h)
 }
 
-func (m *Model) setActivePane(pane Pane) tea.Cmd {
-	// m.reportsView.SetActive(m.focused == reportsPane)
-	// m.hostnamesView.setActive(m.focused == hostnamesPane)
+func (m *Model) openReport(id uuid.UUID) tea.Cmd {
+	r, err := m.reportsStore.Load(id)
+
+	if err != nil {
+		return ThrowError(err)
+	}
 
 	return func() tea.Msg {
-		return ActivePaneMsg{
-			pane: pane,
+		return OpenReportMsg{
+			Report: r,
 		}
 	}
 }

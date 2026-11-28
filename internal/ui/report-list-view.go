@@ -36,6 +36,13 @@ func NewReportListView() *ReportListView {
 func (v ReportListView) Update(msg tea.Msg) (ReportListView, tea.Cmd) {
 	//nolint:gocritic
 	switch msg := msg.(type) {
+	case tea.KeyPressMsg:
+		switch msg.String() {
+		case "enter":
+			// childRow := v.table.SelectedChildRow()
+
+			return v, v.selectReport()
+		}
 	case SummariesLoadedMsg:
 		v.summariesByHostname = msg.summaries.GroupByHostname()
 		v.updateTableRows(msg.summaries.GroupByHostname())
@@ -66,6 +73,8 @@ func (v *ReportListView) updateTableRows(summariesByHostname map[string]store.Su
 				strconv.Itoa(summary.Scores.Accessibility),
 				strconv.Itoa(summary.Scores.BestPractices),
 				strconv.Itoa(summary.Scores.SEO),
+				summary.CreatedAt.Format("2006-01-02 15:04"),
+				// timeAgo(summary.CreatedAt),
 			})
 		}
 
@@ -94,9 +103,33 @@ func (v ReportListView) View() string {
 	return v.table.View()
 }
 
+func (v ReportListView) selectReport() tea.Cmd {
+	return func() tea.Msg {
+		return SelectReportMsg{
+			ID: v.summariesByHostname["wojciechpietraszuk.vercel.app"][0].ID,
+		}
+	}
+}
+
 // SetSize sets size of report list view instance.
 func (v *ReportListView) SetSize(w, h int) {
 	v.table.SetWidth(w)
 	v.table.SetHeight(h)
 	v.updateTableHeaders(w)
 }
+
+// func timeAgo(t time.Time) string {
+// 	d := time.Since(t)
+// 	switch {
+// 	case d < time.Minute:
+// 		return "just now"
+// 	case d < time.Hour:
+// 		return fmt.Sprintf("%d min ago", int(d.Minutes()))
+// 	case d < 24*time.Hour:
+// 		return fmt.Sprintf("%d hr ago", int(d.Hours()))
+// 	case d < 7*24*time.Hour:
+// 		return fmt.Sprintf("%d days ago", int(d.Hours()/24))
+// 	default:
+// 		return t.Format("Jan 2, 2006")
+// 	}
+// }
