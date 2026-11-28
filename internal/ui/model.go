@@ -56,6 +56,7 @@ type Model struct {
 
 	showModal  bool
 	showReport bool
+	cmd        *runningCmd
 
 	ready  bool
 	width  int
@@ -106,29 +107,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case "ctrl+c", "q":
 			return m, tea.Quit
-			// case "tab":
-			// 	if m.focused == 2 {
-			// 		m.focused = hostnamesPane
-			// 	} else {
-			// 		m.focused++
-			// 	}
-			//
-			// 	return m, m.setActivePane(m.focused)
-			// case "shift+tab":
-			// 	if m.focused == 0 {
-			// 		m.focused = resultPane
-			// 	} else {
-			// 		m.focused--
-			// 	}
-			//
-			// 	return m, m.setActivePane(m.focused)
+		case "esc":
+			m.stopRunning()
 		}
 	case CloseModalMsg:
 		m.showModal = false
 		return m, nil
 	case EnteredURLMsg:
-		// TODO: handle cancellation
-		//nolint:gosec
 		ctx, cancel := context.WithCancel(context.Background())
 		cmd := &runningCmd{ctx: ctx, cancel: cancel}
 
@@ -141,6 +126,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	//
 	// 	return m, tea.Batch(getLighthouseReport(cmd, msg.URL), m.hostnamesView.spinner.Tick)
 	case LighthouseMsg:
+		m.cmd = nil
+
 		if msg.err != nil {
 			return m, ThrowError(msg.err)
 		}
@@ -269,5 +256,11 @@ func (m *Model) openReport(id uuid.UUID) tea.Cmd {
 		return OpenReportMsg{
 			Report: r,
 		}
+	}
+}
+func (m *Model) stopRunning() {
+	if m.cmd != nil {
+		m.cmd.cancel()
+		m.cmd = nil
 	}
 }

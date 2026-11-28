@@ -42,6 +42,8 @@ func getLighthouseReport(cmd *runningCmd, url string) tea.Cmd {
 	data, err := report.RunLighthouse(cmd.ctx, url)
 
 	return func() tea.Msg {
+		defer cmd.cancel()
+
 		if err != nil {
 			return LighthouseMsg{
 				URL:    url,
