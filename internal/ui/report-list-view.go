@@ -16,8 +16,10 @@ type SelectReportMsg struct {
 
 // ReportListView represents state of the view.
 type ReportListView struct {
-	summariesByHostname map[string]store.Summaries
+	summariesByHostname store.GroupedSummaries
 	table               *components.Table
+
+	focused bool
 }
 
 // NewReportListView creates new instance of ReportListView.
@@ -34,18 +36,22 @@ func NewReportListView() *ReportListView {
 
 // Update states of the ReportListView.
 func (v ReportListView) Update(msg tea.Msg) (ReportListView, tea.Cmd) {
-	//nolint:gocritic
+	if !v.focused {
+		return v, nil
+	}
+
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
+		//nolint:gocritic
 		switch msg.String() {
 		case "enter":
-			// childRow := v.table.SelectedChildRow()
-
-			return v, v.selectReport()
+			return v.selectReport()
 		}
 	case SummariesLoadedMsg:
 		v.summariesByHostname = msg.summaries.GroupByHostname()
 		v.updateTableRows(msg.summaries.GroupByHostname())
+	case SummaryInsertedMsg:
+		v.summariesByHostname = store.InsertSummary(v.summariesByHostname, msg.summary)
 	}
 
 	var cmd tea.Cmd
@@ -103,8 +109,8 @@ func (v ReportListView) View() string {
 	return v.table.View()
 }
 
-func (v ReportListView) selectReport() tea.Cmd {
-	return func() tea.Msg {
+func (v ReportListView) selectReport() (ReportListView, tea.Cmd) {
+	return v, func() tea.Msg {
 		return SelectReportMsg{
 			ID: v.summariesByHostname["wojciechpietraszuk.vercel.app"][0].ID,
 		}
@@ -116,6 +122,11 @@ func (v *ReportListView) SetSize(w, h int) {
 	v.table.SetWidth(w)
 	v.table.SetHeight(h)
 	v.updateTableHeaders(w)
+}
+
+// Focus sets if report list view is focus or not.
+func (v *ReportListView) Focus(f bool) {
+	v.focused = f
 }
 
 // func timeAgo(t time.Time) string {

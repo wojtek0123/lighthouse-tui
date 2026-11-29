@@ -31,8 +31,11 @@ type progressMetric struct {
 	score float64
 }
 
-// LighthouseMsg is a Bubble Tea message dispatched when lighthouse report is finished.
-type LighthouseMsg struct {
+// ClosedDetailsMsg is a Bubble Tea message dispatched when report is closed.
+type ClosedDetailsMsg struct{}
+
+// FetchedReportMsg is a Bubble Tea message dispatched when report has been generated.
+type FetchedReportMsg struct {
 	URL    string
 	output []byte
 	err    error
@@ -45,14 +48,14 @@ func getLighthouseReport(cmd *runningCmd, url string) tea.Cmd {
 		defer cmd.cancel()
 
 		if err != nil {
-			return LighthouseMsg{
+			return FetchedReportMsg{
 				URL:    url,
 				output: nil,
 				err:    err,
 			}
 		}
 
-		return LighthouseMsg{
+		return FetchedReportMsg{
 			URL:    url,
 			output: data,
 			err:    nil,
@@ -63,7 +66,7 @@ func getLighthouseReport(cmd *runningCmd, url string) tea.Cmd {
 // ReportView represents the view model for displaying report results.
 type ReportView struct {
 	activeTab report.CategoryID
-	active    bool
+	focused   bool
 
 	categories []report.Category
 
@@ -94,7 +97,7 @@ func NewReportView(reportStore *store.ReportStore) *ReportView {
 	return &ReportView{
 		tabs:        tabs,
 		table:       table,
-		active:      false,
+		focused:     false,
 		report:      nil,
 		header:      header,
 		showHeader:  true,
@@ -104,23 +107,22 @@ func NewReportView(reportStore *store.ReportStore) *ReportView {
 
 // Update updates result view state.
 func (v ReportView) Update(msg tea.Msg) (ReportView, tea.Cmd) {
+	if !v.focused {
+		return v, nil
+	}
+
 	var cmd tea.Cmd
 
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "c":
-			if !v.active {
-				return v, nil
-			}
-
 			v.showHeader = !v.showHeader
 			v.updateTableHeight()
 			return v, nil
+		case "esc":
+			return v.closeDetails()
 		case "[":
-			if !v.active {
-				return v, nil
-			}
 			v.tabs.Previous()
 			v.activeTab = v.categories[v.tabs.Index()].ID
 			err := v.buildAudits()
@@ -131,9 +133,6 @@ func (v ReportView) Update(msg tea.Msg) (ReportView, tea.Cmd) {
 
 			return v, nil
 		case "]":
-			if !v.active {
-				return v, nil
-			}
 			v.tabs.Next()
 			v.activeTab = v.categories[v.tabs.Index()].ID
 			err := v.buildAudits()
@@ -141,7 +140,6 @@ func (v ReportView) Update(msg tea.Msg) (ReportView, tea.Cmd) {
 			if err != nil {
 				v.err = err
 			}
-
 			return v, nil
 		}
 	case ReportViewSizeMsg:
@@ -404,4 +402,13 @@ func RenderPane(header, content string, width, height int, focus bool) string {
 // SetReport sets lighthouse report.
 func (v *ReportView) SetReport(r *report.Report) {
 	v.report = r
+}
+
+// Focus sets if report view is focus or not.
+func (v *ReportView) Focus(f bool) {
+	v.focused = f
+}
+
+func (v ReportView) closeDetails() (ReportView, tea.Cmd) {
+	return v, func() tea.Msg { return ClosedDetailsMsg{} }
 }

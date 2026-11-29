@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"fmt"
-	"log"
 	"time"
 	"uuid"
 
@@ -30,6 +29,11 @@ type runningCmd struct {
 	cancel context.CancelFunc
 }
 
+// SummaryInsertedMsg is a Bubble Tea message dispatched when new summary is created.
+type SummaryInsertedMsg struct {
+	summary store.Summary
+}
+
 // ReportViewSizeMsg is a Bubble Tea message dispatched when result view size is changed.
 type ReportViewSizeMsg struct {
 	width, height int
@@ -45,6 +49,13 @@ type OpenReportMsg struct {
 	Report report.Report
 }
 
+type focusView int
+
+const (
+	reportList focusView = iota
+	reportDetails
+)
+
 // Model represents app main type.
 type Model struct {
 	reportView     *ReportView
@@ -54,10 +65,10 @@ type Model struct {
 	reportsStore   *store.ReportStore
 	summariesStore *store.SummaryStore
 
-	showModal  bool
-	showReport bool
-	cmd        *runningCmd
+	showModal bool
+	cmd       *runningCmd
 
+	active focusView
 	ready  bool
 	width  int
 	height int
@@ -76,6 +87,7 @@ func InitialModel(dir string) Model {
 		ready:          false,
 		reportsStore:   reportStore,
 		summariesStore: store.NewSummaryStore(dir),
+		active:         reportList,
 	}
 }
 
@@ -99,6 +111,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	var cmds []tea.Cmd
 
+	m.focusActiveView()
+
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
@@ -108,11 +122,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "ctrl+c", "q":
 			return m, tea.Quit
 		case "esc":
-			m.stopRunning()
+			if m.showModal {
+				return m.closeModal()
+			} else if m.cmd != nil {
+				return m.stopRunning()
+			}
 		}
 	case CloseModalMsg:
-		m.showModal = false
-		return m, nil
+		return m.closeModal()
 	case EnteredURLMsg:
 		ctx, cancel := context.WithCancel(context.Background())
 		cmd := &runningCmd{ctx: ctx, cancel: cancel}
@@ -125,65 +142,24 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// 	m.hostnamesView.setLoading(cmd, msg.Index, true)
 	//
 	// 	return m, tea.Batch(getLighthouseReport(cmd, msg.URL), m.hostnamesView.spinner.Tick)
-	case LighthouseMsg:
+	case FetchedReportMsg:
 		m.cmd = nil
 
 		if msg.err != nil {
 			return m, ThrowError(msg.err)
 		}
 
-		r, err := report.Parse(msg.output)
-
-		if err != nil {
-			return m, ThrowError(err)
-		}
-
-		createdAt, err := time.Parse(time.RFC3339, r.FetchTime)
-
-		if err != nil {
-			return m, ThrowError(err)
-		}
-
-		id := uuid.NewV7()
-		summary := store.Summary{
-			ID:        id,
-			URL:       r.FinalURL,
-			CreatedAt: createdAt,
-			Scores: store.Score{
-				Performance:     r.Metrics()[report.PerformanceCategoryID],
-				Accessibility:   r.Metrics()[report.AccessibilityCategoryID],
-				BestPractices:   r.Metrics()[report.BestPractisesCategoryID],
-				SEO:             r.Metrics()[report.SeoCategoryID],
-				AgenticBrowsing: r.Metrics()[report.AgenticBrowsingCategoryID],
-			},
-		}
-
-		err = m.reportsStore.Save(id, msg.output)
-
-		if err != nil {
-			return m, ThrowError(err)
-		}
-
-		// TODO: handle savings fail. Delete report.
-		err = m.summariesStore.Save(&summary)
-
-		if err != nil {
-			return m, ThrowError(err)
-		}
-
-		m.reportView.SetReport(r)
-
-		log.Print("all good")
-		// TODO: config option: open_after_run = auto | ask | never
-		return m, nil
+		return m.fetchReport(msg.output)
 	case tea.WindowSizeMsg:
 		m.setWindowSize(msg.Width, msg.Height)
 	case errMsg:
 		m.error = msg.err
 		return m, nil
 	case SelectReportMsg:
-		m.showReport = true
-		return m, m.openReport(msg.ID)
+		return m.openReport(msg.ID)
+	case ClosedDetailsMsg:
+		m.active = reportList
+		return m, nil
 	}
 
 	if m.showModal {
@@ -211,7 +187,6 @@ func (m Model) View() tea.View {
 
 	if !m.ready {
 		v.SetContent("Initializing lighthouse tui...")
-
 		return v
 	}
 
@@ -221,17 +196,17 @@ func (m Model) View() tea.View {
 	if m.error != nil {
 		// TODO: user cannot leave this screen. It should be a modal.
 		v.SetContent(m.error.Error())
-
 		return v
 	}
 
 	if m.showModal {
 		v.SetContent(m.modal.View(m.width, m.height))
 	} else {
-		if m.showReport {
-			v.SetContent(m.reportView.View())
-		} else {
+		switch m.active {
+		case reportList:
 			v.SetContent(m.reportListView.View())
+		case reportDetails:
+			v.SetContent(m.reportView.View())
 		}
 	}
 
@@ -245,22 +220,92 @@ func (m *Model) setWindowSize(w, h int) {
 	m.reportListView.SetSize(w, h)
 }
 
-func (m *Model) openReport(id uuid.UUID) tea.Cmd {
+func (m *Model) openReport(id uuid.UUID) (tea.Model, tea.Cmd) {
 	r, err := m.reportsStore.Load(id)
 
 	if err != nil {
-		return ThrowError(err)
+		return m, ThrowError(err)
 	}
 
-	return func() tea.Msg {
+	m.active = reportDetails
+
+	return m, func() tea.Msg {
 		return OpenReportMsg{
 			Report: *r,
 		}
 	}
 }
-func (m *Model) stopRunning() {
+
+func (m *Model) stopRunning() (tea.Model, tea.Cmd) {
 	if m.cmd != nil {
 		m.cmd.cancel()
 		m.cmd = nil
+	}
+
+	return m, nil
+}
+
+func (m *Model) fetchReport(output []byte) (tea.Model, tea.Cmd) {
+	r, err := report.Parse(output)
+
+	if err != nil {
+		return m, ThrowError(err)
+	}
+
+	createdAt, err := time.Parse(time.RFC3339, r.FetchTime)
+
+	if err != nil {
+		return m, ThrowError(err)
+	}
+
+	id := uuid.NewV7()
+	summary := store.Summary{
+		ID:        id,
+		URL:       r.FinalURL,
+		CreatedAt: createdAt,
+		Scores: store.Score{
+			Performance:     r.Metrics()[report.PerformanceCategoryID],
+			Accessibility:   r.Metrics()[report.AccessibilityCategoryID],
+			BestPractices:   r.Metrics()[report.BestPractisesCategoryID],
+			SEO:             r.Metrics()[report.SeoCategoryID],
+			AgenticBrowsing: r.Metrics()[report.AgenticBrowsingCategoryID],
+		},
+	}
+
+	err = m.reportsStore.Save(id, output)
+
+	if err != nil {
+		return m, ThrowError(err)
+	}
+
+	// TODO: handle savings fail. Delete report.
+	err = m.summariesStore.Save(&summary)
+
+	if err != nil {
+		return m, ThrowError(err)
+	}
+
+	m.reportView.SetReport(r)
+
+	// TODO: config option: open_after_run = auto | ask | never
+	return m, insertSummary(summary)
+}
+
+func (m *Model) focusActiveView() {
+	m.reportListView.Focus(m.active == reportList)
+	m.reportView.Focus(m.active == reportDetails)
+}
+
+func (m *Model) closeModal() (tea.Model, tea.Cmd) {
+	m.showModal = false
+
+	return m, nil
+}
+
+func insertSummary(summary store.Summary) tea.Cmd {
+	return func() tea.Msg {
+		return SummaryInsertedMsg{
+			summary: summary,
+		}
 	}
 }
