@@ -192,7 +192,7 @@ func (t *ExpandableTable) SetHeaders(h []TableHeader) {
 
 // SetRows sets available rows in the table.
 func (t *ExpandableTable) SetRows(r []TableRow) {
-	t.rows = nil
+	t.rows = make([]*TableRow, 0, len(r))
 
 	for _, row := range r {
 		t.rows = append(t.rows, &row)

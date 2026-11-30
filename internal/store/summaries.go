@@ -41,6 +41,11 @@ type Summaries []Summary
 // GroupedSummaries represents grouped summaries by hostname.
 type GroupedSummaries map[string]Summaries
 
+// NewGroupedSummaries creates new instance of GroupedSummaries.
+func NewGroupedSummaries() GroupedSummaries {
+	return make(GroupedSummaries)
+}
+
 // NewSummaryStore creates summary store instance.
 func NewSummaryStore(dir string) *SummaryStore {
 	return &SummaryStore{dir: dir}
@@ -170,16 +175,6 @@ func (ss Summaries) Sort() {
 	slices.SortFunc(ss, func(i, j Summary) int {
 		return j.CreatedAt.Compare(i.CreatedAt)
 	})
-}
-
-// Insert inserts summary to slice.
-func (g *GroupedSummaries) Insert(s Summary) {
-	if *g == nil {
-		*g = make(GroupedSummaries)
-	}
-
-	hostname := s.Hostname()
-	(*g)[hostname] = append((*g)[hostname], s)
 }
 
 // SortedHostnames sorts grouped summaries by hostname names.

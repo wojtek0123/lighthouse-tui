@@ -17,17 +17,17 @@ type SelectReportMsg struct {
 // ReportListView represents state of the view.
 type ReportListView struct {
 	summariesByHostname store.GroupedSummaries
-	table               *components.ExpandableTable
+	expandableTable     *components.ExpandableTable
 
 	focused bool
 }
 
 // NewReportListView creates new instance of ReportListView.
 func NewReportListView() *ReportListView {
-	table := components.NewExpandableTable()
-
 	return &ReportListView{
-		table: table,
+		expandableTable:     components.NewExpandableTable(),
+		summariesByHostname: store.NewGroupedSummaries(),
+		focused:             false,
 	}
 }
 
@@ -42,7 +42,7 @@ func (v ReportListView) Update(msg tea.Msg) (ReportListView, tea.Cmd) {
 		//nolint:gocritic
 		switch msg.String() {
 		case "enter":
-			childRow, ok := v.table.SelectedChildRow()
+			childRow, ok := v.expandableTable.SelectedChildRow()
 
 			if !ok {
 				return v, nil
@@ -66,21 +66,21 @@ func (v ReportListView) Update(msg tea.Msg) (ReportListView, tea.Cmd) {
 	}
 
 	var cmd tea.Cmd
-	v.table, cmd = v.table.Update(msg)
+	v.expandableTable, cmd = v.expandableTable.Update(msg)
 
 	return v, cmd
 }
 
 func (v *ReportListView) insertSummary(s store.Summary) {
-	host := s.Hostname()
+	h := s.Hostname()
 
-	if _, exists := v.summariesByHostname[host]; !exists {
-		v.table.InsertRow(buildRow(s)) // row.ID == host
+	if _, exists := v.summariesByHostname[h]; !exists {
+		v.expandableTable.InsertRow(buildRow(s))
 	} else {
-		v.table.InsertChildRow(host, buildChildRow(s))
+		v.expandableTable.InsertChildRow(h, buildChildRow(s))
 	}
 
-	v.summariesByHostname.Insert(s)
+	v.summariesByHostname[h] = append(v.summariesByHostname[h], s)
 }
 
 func (v *ReportListView) initTableRows() {
@@ -95,7 +95,7 @@ func (v *ReportListView) initTableRows() {
 		})
 	}
 
-	v.table.SetRows(rows)
+	v.expandableTable.SetRows(rows)
 }
 
 func buildRow(s store.Summary) components.TableRow {
@@ -142,18 +142,18 @@ func (v *ReportListView) updateTableHeaders(width int) {
 		{Title: "Date", Width: 30},
 	}
 
-	v.table.SetHeaders(headers)
+	v.expandableTable.SetHeaders(headers)
 }
 
 // View renders ReportListView layout.
 func (v ReportListView) View() string {
-	return v.table.View()
+	return v.expandableTable.View()
 }
 
 // SetSize sets size of report list view instance.
 func (v *ReportListView) SetSize(w, h int) {
-	v.table.SetWidth(w)
-	v.table.SetHeight(h)
+	v.expandableTable.SetWidth(w)
+	v.expandableTable.SetHeight(h)
 	v.updateTableHeaders(w)
 }
 
