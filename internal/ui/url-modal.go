@@ -81,8 +81,6 @@ func (m URLModal) Update(msg tea.Msg) (URLModal, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		switch msg.String() {
-		case "esc":
-			return m, closeModal()
 		case "enter":
 			input := m.input.Value()
 

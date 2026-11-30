@@ -37,6 +37,14 @@ type Summary struct {
 // Summaries represents slice of summaries.
 type Summaries []Summary
 
+// GroupedSummaries represents grouped summaries by hostname.
+type GroupedSummaries map[string]Summaries
+
+// NewGroupedSummaries creates new instance of GroupedSummaries.
+func NewGroupedSummaries() GroupedSummaries {
+	return make(GroupedSummaries)
+}
+
 // NewSummaryStore creates summary store instance.
 func NewSummaryStore(dir string) *SummaryStore {
 	return &SummaryStore{dir: dir}
@@ -151,7 +159,7 @@ func (s Summary) Hostname() string {
 }
 
 // GroupByHostname groups summaries by hostname.
-func (ss Summaries) GroupByHostname() map[string]Summaries {
+func (ss Summaries) GroupByHostname() GroupedSummaries {
 	summaryByHostname := map[string]Summaries{}
 
 	for _, summary := range ss {
@@ -164,6 +172,6 @@ func (ss Summaries) GroupByHostname() map[string]Summaries {
 // Sort sort summaries by created at field.
 func (ss Summaries) Sort() {
 	slices.SortFunc(ss, func(i, j Summary) int {
-		return i.CreatedAt.Compare(j.CreatedAt)
+		return j.CreatedAt.Compare(i.CreatedAt)
 	})
 }

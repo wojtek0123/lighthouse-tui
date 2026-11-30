@@ -2,6 +2,7 @@ package components
 
 import (
 	"math"
+	"slices"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -19,11 +20,15 @@ const (
 )
 
 // TableChildRow reprensents table child row with value per column.
-type TableChildRow []string
+type TableChildRow struct {
+	ID     string
+	Values []string
+}
 
 // TableRow reprensents table parent row with expandable children.
 type TableRow struct {
-	expanded bool
+	ID       string
+	Expanded bool
 	Values   []string
 	Children []TableChildRow
 }
@@ -41,8 +46,8 @@ type flatRow struct {
 	child     TableChildRow
 }
 
-// Table reprensents table model.
-type Table struct {
+// ExpandableTable reprensents table model.
+type ExpandableTable struct {
 	headers []TableHeader
 
 	rows    []*TableRow
@@ -55,9 +60,9 @@ type Table struct {
 	start, end, mid int
 }
 
-// NewTable creates new table instance.
-func NewTable() *Table {
-	return &Table{
+// NewExpandableTable creates new table instance.
+func NewExpandableTable() *ExpandableTable {
+	return &ExpandableTable{
 		headers: []TableHeader{},
 		rows:    []*TableRow{},
 		cursor:  0,
@@ -70,7 +75,7 @@ func NewTable() *Table {
 }
 
 // Update keeps up-to-date table state.
-func (t *Table) Update(msg tea.Msg) (*Table, tea.Cmd) {
+func (t *ExpandableTable) Update(msg tea.Msg) (*ExpandableTable, tea.Cmd) {
 	//nolint:gocritic //gocritic:singleCaseSwitch
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
@@ -94,7 +99,7 @@ func (t *Table) Update(msg tea.Msg) (*Table, tea.Cmd) {
 }
 
 // View renders table layout.
-func (t Table) View() string {
+func (t ExpandableTable) View() string {
 	rows := make([]string, 0, min(t.height, len(t.visible)))
 
 	for i := t.start; i < t.end; i++ {
@@ -106,7 +111,7 @@ func (t Table) View() string {
 	return lipgloss.JoinVertical(lipgloss.Top, t.renderHeaders(), body)
 }
 
-func (t Table) renderHeaders() string {
+func (t ExpandableTable) renderHeaders() string {
 	headers := make([]string, 1, len(t.headers))
 
 	headers[0] = cellStyle.Render(" ")
@@ -118,7 +123,7 @@ func (t Table) renderHeaders() string {
 	return lipgloss.JoinHorizontal(lipgloss.Left, headers...)
 }
 
-func (t Table) renderRowAt(i int) string {
+func (t ExpandableTable) renderRowAt(i int) string {
 	r := *t.visible[i]
 
 	var row string
@@ -134,13 +139,13 @@ func (t Table) renderRowAt(i int) string {
 	return row
 }
 
-func (t Table) renderRow(row flatRow) string {
+func (t ExpandableTable) renderRow(row flatRow) string {
 	widths := t.headerWidths()
 	cells := make([]string, 1, len(t.headers)+1)
 
 	icon := arrowRight
 
-	if row.parent.expanded {
+	if row.parent.Expanded {
 		icon = arrowDown
 	}
 
@@ -156,13 +161,13 @@ func (t Table) renderRow(row flatRow) string {
 	return lipgloss.JoinHorizontal(lipgloss.Left, cells...)
 }
 
-func (t Table) renderChildRow(row flatRow) string {
+func (t ExpandableTable) renderChildRow(row flatRow) string {
 	widths := t.headerWidths()
 	cells := make([]string, 1, len(t.headers)+1)
 
 	cells[0] = lipgloss.NewStyle().Padding(0, 1).Render(" ")
 
-	for i, cell := range row.child {
+	for i, cell := range row.child.Values {
 		w := widths[i]
 		cells = append(cells, cellStyle.Width(w).Render(ansi.Truncate(cell, w, "…")))
 	}
@@ -170,7 +175,7 @@ func (t Table) renderChildRow(row flatRow) string {
 	return lipgloss.JoinHorizontal(lipgloss.Left, cells...)
 }
 
-func (t Table) headerWidths() []int {
+func (t ExpandableTable) headerWidths() []int {
 	widths := make([]int, 0, len(t.headers))
 
 	for _, h := range t.headers {
@@ -181,17 +186,13 @@ func (t Table) headerWidths() []int {
 }
 
 // SetHeaders sets column headers in the table.
-func (t *Table) SetHeaders(h []TableHeader) {
+func (t *ExpandableTable) SetHeaders(h []TableHeader) {
 	t.headers = h
 }
 
 // SetRows sets available rows in the table.
-func (t *Table) SetRows(r []TableRow) {
-	t.rows = nil
-
-	for i := range r {
-		r[i].expanded = false
-	}
+func (t *ExpandableTable) SetRows(r []TableRow) {
+	t.rows = make([]*TableRow, 0, len(r))
 
 	for _, row := range r {
 		t.rows = append(t.rows, &row)
@@ -201,17 +202,17 @@ func (t *Table) SetRows(r []TableRow) {
 }
 
 // Toggle expands/collapses parent row.
-func (t *Table) Toggle(i int) {
+func (t *ExpandableTable) Toggle(i int) {
 	if t.visible[i].isChild {
 		return
 	}
 
-	t.rows[t.visible[i].parentIdx].expanded = !t.rows[t.visible[i].parentIdx].expanded
+	t.rows[t.visible[i].parentIdx].Expanded = !t.rows[t.visible[i].parentIdx].Expanded
 	t.UpdateVisible()
 }
 
 // SelectedRow returns the selected row.
-func (t *Table) SelectedRow() (TableRow, bool) {
+func (t *ExpandableTable) SelectedRow() (TableRow, bool) {
 	if t.cursor < 0 || t.cursor >= len(t.visible) {
 		return TableRow{}, false
 	}
@@ -226,27 +227,27 @@ func (t *Table) SelectedRow() (TableRow, bool) {
 }
 
 // SelectedChildRow returns the selected child row.
-func (t *Table) SelectedChildRow() TableChildRow {
+func (t *ExpandableTable) SelectedChildRow() (TableChildRow, bool) {
 	if t.cursor < 0 || t.cursor >= len(t.visible) {
-		return nil
+		return TableChildRow{}, false
 	}
 
 	r := t.visible[t.cursor]
 
 	if !r.isChild {
-		return nil
+		return TableChildRow{}, false
 	}
 
-	return r.child
+	return r.child, true
 }
 
 // SetWidth sets width of the table.
-func (t *Table) SetWidth(w int) {
+func (t *ExpandableTable) SetWidth(w int) {
 	t.width = w
 }
 
 // SetHeight sets height of the table.
-func (t *Table) SetHeight(h int) {
+func (t *ExpandableTable) SetHeight(h int) {
 	header := 1
 
 	t.height = h - header
@@ -255,7 +256,7 @@ func (t *Table) SetHeight(h int) {
 }
 
 // MoveUp increase position of cursor by 1.
-func (t *Table) MoveUp() {
+func (t *ExpandableTable) MoveUp() {
 	if t.cursor == len(t.visible)-1 {
 		return
 	}
@@ -265,7 +266,7 @@ func (t *Table) MoveUp() {
 }
 
 // MoveDown decrease position of cursor by 1.
-func (t *Table) MoveDown() {
+func (t *ExpandableTable) MoveDown() {
 	if t.cursor == 0 {
 		return
 	}
@@ -275,18 +276,18 @@ func (t *Table) MoveDown() {
 }
 
 // MoveTop sets cursor position to 0.
-func (t *Table) MoveTop() {
+func (t *ExpandableTable) MoveTop() {
 	t.cursor = 0
 	t.UpdateVisible()
 }
 
 // MoveBottom sets cursor position to last visible row.
-func (t *Table) MoveBottom() {
+func (t *ExpandableTable) MoveBottom() {
 	t.cursor = len(t.visible) - 1
 	t.UpdateVisible()
 }
 
-func (t *Table) flattenRows() {
+func (t *ExpandableTable) flattenRows() {
 	n := len(t.rows)
 	for _, r := range t.rows {
 		n += len(r.Children)
@@ -305,10 +306,10 @@ func (t *Table) flattenRows() {
 }
 
 // UpdateVisible updates visible rows.
-func (t *Table) UpdateVisible() {
+func (t *ExpandableTable) UpdateVisible() {
 	t.visible = make([]*flatRow, 0, len(t.flatten))
 	for _, f := range t.flatten {
-		if !f.isChild || f.parent.expanded {
+		if !f.isChild || f.parent.Expanded {
 			t.visible = append(t.visible, &f)
 		}
 	}
@@ -317,7 +318,7 @@ func (t *Table) UpdateVisible() {
 }
 
 // UpdateViewport updates range of visible rows.
-func (t *Table) UpdateViewport() {
+func (t *ExpandableTable) UpdateViewport() {
 	count := len(t.visible)
 	t.cursor = clamp(t.cursor, 0, count)
 
@@ -339,6 +340,22 @@ func (t *Table) UpdateViewport() {
 	}
 }
 
+// InsertRow inserts row to table.
+func (t *ExpandableTable) InsertRow(row TableRow) {
+	t.rows = append(t.rows, &row)
+	t.flattenRows()
+}
+
+// InsertChildRow inserts child to row in table.
+func (t *ExpandableTable) InsertChildRow(rowID string, childRow TableChildRow) {
+	i := slices.IndexFunc(t.rows, func(row *TableRow) bool {
+		return rowID == row.ID
+	})
+
+	t.rows[i].Children = append(t.rows[i].Children, childRow)
+	t.flattenRows()
+}
+
 func clamp(v, low, high int) int {
 	return min(max(v, low), high)
 }
@@ -349,12 +366,3 @@ func padSlice(s []string, targetLen int) []string {
 	}
 	return s
 }
-
-// var idPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
-//
-// func validateID(id string) error {
-// 	if !idPattern.MatchString(id) {
-// 		return fmt.Errorf("%w: %q", ErrInvalidID, id)
-// 	}
-// 	return nil
-// }
