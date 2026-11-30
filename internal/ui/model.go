@@ -137,7 +137,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case CloseModalMsg:
 		return m.closeModal()
 	case EnteredURLMsg:
-		return m.getLighthouseReport(msg.URL)
+		return m.generateReport(msg.URL)
 	// case RestartMsg:
 	// 	ctx, cancel := context.WithCancel(context.Background())
 	// 	cmd := &runningCmd{ctx: ctx, cancel: cancel}
@@ -308,7 +308,7 @@ func insertSummary(summary store.Summary) tea.Cmd {
 	}
 }
 
-func (m *Model) getLighthouseReport(url string) (tea.Model, tea.Cmd) {
+func (m *Model) generateReport(url string) (tea.Model, tea.Cmd) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cmd := &runningCmd{ctx: ctx, cancel: cancel}
 
