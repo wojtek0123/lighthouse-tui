@@ -53,7 +53,6 @@ type ExpandableTable struct {
 	rows    []*TableRow
 	flatten []flatRow
 	visible []*flatRow
-	expand  []int
 
 	cursor        int
 	width, height int
@@ -202,16 +201,6 @@ func (t *ExpandableTable) SetRows(r []TableRow) {
 	t.flattenRows()
 }
 
-func (t *ExpandableTable) UpdateRows(r []TableRow) {
-	if len(r) != len(t.rows) {
-		return
-	}
-
-	for i, row := range r {
-		t.rows[i] = &row
-	}
-}
-
 // Toggle expands/collapses parent row.
 func (t *ExpandableTable) Toggle(i int) {
 	if t.visible[i].isChild {
@@ -298,18 +287,6 @@ func (t *ExpandableTable) MoveBottom() {
 	t.UpdateVisible()
 }
 
-func (t ExpandableTable) ExpandedRows() []TableRow {
-	rows := make([]TableRow, 0, len(t.rows))
-
-	for _, r := range t.rows {
-		if r.Expanded {
-			rows = append(rows, *r)
-		}
-	}
-
-	return rows
-}
-
 func (t *ExpandableTable) flattenRows() {
 	n := len(t.rows)
 	for _, r := range t.rows {
@@ -363,15 +340,13 @@ func (t *ExpandableTable) UpdateViewport() {
 	}
 }
 
-func (t ExpandableTable) Rows() []*TableRow {
-	return t.rows
-}
-
+// InsertRow inserts row to table.
 func (t *ExpandableTable) InsertRow(row TableRow) {
 	t.rows = append(t.rows, &row)
 	t.flattenRows()
 }
 
+// InsertChildRow inserts child to row in table.
 func (t *ExpandableTable) InsertChildRow(rowID string, childRow TableChildRow) {
 	i := slices.IndexFunc(t.rows, func(row *TableRow) bool {
 		return rowID == row.ID
@@ -391,12 +366,3 @@ func padSlice(s []string, targetLen int) []string {
 	}
 	return s
 }
-
-// var idPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
-//
-// func validateID(id string) error {
-// 	if !idPattern.MatchString(id) {
-// 		return fmt.Errorf("%w: %q", ErrInvalidID, id)
-// 	}
-// 	return nil
-// }

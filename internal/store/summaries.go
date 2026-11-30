@@ -172,7 +172,7 @@ func (ss Summaries) Sort() {
 	})
 }
 
-// InsertSummary inserts summary to slice.
+// Insert inserts summary to slice.
 func (g *GroupedSummaries) Insert(s Summary) {
 	if *g == nil {
 		*g = make(GroupedSummaries)
