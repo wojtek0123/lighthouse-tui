@@ -52,7 +52,6 @@ type OpenReportMsg struct {
 // FetchedReportMsg is a Bubble Tea message dispatched when report has been generated.
 type FetchedReportMsg struct {
 	output []byte
-	err    error
 }
 
 type focusView int
@@ -138,11 +137,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case CloseModalMsg:
 		return m.closeModal()
 	case EnteredURLMsg:
-		ctx, cancel := context.WithCancel(context.Background())
-		cmd := &runningCmd{ctx: ctx, cancel: cancel}
-
-		// TODO: app is freezing while cmd is running
-		return m, getLighthouseReport(cmd, msg.URL)
+		return m, m.getLighthouseReport(msg.URL)
 	// case RestartMsg:
 	// 	ctx, cancel := context.WithCancel(context.Background())
 	// 	cmd := &runningCmd{ctx: ctx, cancel: cancel}
@@ -151,15 +146,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	//
 	// 	return m, tea.Batch(getLighthouseReport(cmd, msg.URL), m.hostnamesView.spinner.Tick)
 	case FetchedReportMsg:
-		m.cmd = nil
-		if msg.err != nil {
-			return m, ThrowError(msg.err)
-		}
 
 		return m.fetchReport(msg.output)
 	case tea.WindowSizeMsg:
 		m.setWindowSize(msg.Width, msg.Height)
-	case errMsg:
+	case ErrMsg:
 		m.error = msg.err
 		return m, nil
 	case SelectReportMsg:
@@ -253,6 +244,7 @@ func (m *Model) stopRunning() (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) fetchReport(output []byte) (tea.Model, tea.Cmd) {
+	m.cmd = nil
 	r, err := report.Parse(output)
 
 	if err != nil {
@@ -317,22 +309,21 @@ func insertSummary(summary store.Summary) tea.Cmd {
 	}
 }
 
-func getLighthouseReport(cmd *runningCmd, url string) tea.Cmd {
+func (m *Model) getLighthouseReport(url string) tea.Cmd {
+	ctx, cancel := context.WithCancel(context.Background())
+	cmd := &runningCmd{ctx: ctx, cancel: cancel}
+
 	return func() tea.Msg {
 		data, err := report.RunLighthouse(cmd.ctx, url)
 
 		defer cmd.cancel()
 
 		if err != nil {
-			return FetchedReportMsg{
-				output: nil,
-				err:    err,
-			}
+			return ErrMsg{err: err}
 		}
 
 		return FetchedReportMsg{
 			output: data,
-			err:    nil,
 		}
 	}
 }
