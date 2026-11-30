@@ -52,6 +52,7 @@ type OpenReportMsg struct {
 // FetchedReportMsg is a Bubble Tea message dispatched when report has been generated.
 type FetchedReportMsg struct {
 	output []byte
+	err    error
 }
 
 type focusView int
@@ -151,6 +152,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// 	return m, tea.Batch(getLighthouseReport(cmd, msg.URL), m.hostnamesView.spinner.Tick)
 	case FetchedReportMsg:
 		m.cmd = nil
+		if msg.err != nil {
+			return m, ThrowError(msg.err)
+		}
+
 		return m.fetchReport(msg.output)
 	case tea.WindowSizeMsg:
 		m.setWindowSize(msg.Width, msg.Height)
@@ -313,17 +318,21 @@ func insertSummary(summary store.Summary) tea.Cmd {
 }
 
 func getLighthouseReport(cmd *runningCmd, url string) tea.Cmd {
-	data, err := report.RunLighthouse(cmd.ctx, url)
-
-	if err != nil {
-		return ThrowError(err)
-	}
-
 	return func() tea.Msg {
+		data, err := report.RunLighthouse(cmd.ctx, url)
+
 		defer cmd.cancel()
+
+		if err != nil {
+			return FetchedReportMsg{
+				output: nil,
+				err:    err,
+			}
+		}
 
 		return FetchedReportMsg{
 			output: data,
+			err:    nil,
 		}
 	}
 }
