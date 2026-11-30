@@ -3,7 +3,6 @@ package store
 import (
 	"encoding/json"
 	"fmt"
-	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -175,9 +174,4 @@ func (ss Summaries) Sort() {
 	slices.SortFunc(ss, func(i, j Summary) int {
 		return j.CreatedAt.Compare(i.CreatedAt)
 	})
-}
-
-// SortedHostnames sorts grouped summaries by hostname names.
-func (g GroupedSummaries) SortedHostnames() []string {
-	return slices.Sorted(maps.Keys(g))
 }
