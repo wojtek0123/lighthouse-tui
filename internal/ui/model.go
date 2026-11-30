@@ -137,7 +137,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case CloseModalMsg:
 		return m.closeModal()
 	case EnteredURLMsg:
-		return m, m.getLighthouseReport(msg.URL)
+		return m.getLighthouseReport(msg.URL)
 	// case RestartMsg:
 	// 	ctx, cancel := context.WithCancel(context.Background())
 	// 	cmd := &runningCmd{ctx: ctx, cancel: cancel}
@@ -146,7 +146,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	//
 	// 	return m, tea.Batch(getLighthouseReport(cmd, msg.URL), m.hostnamesView.spinner.Tick)
 	case FetchedReportMsg:
-
 		return m.fetchReport(msg.output)
 	case tea.WindowSizeMsg:
 		m.setWindowSize(msg.Width, msg.Height)
@@ -309,11 +308,11 @@ func insertSummary(summary store.Summary) tea.Cmd {
 	}
 }
 
-func (m *Model) getLighthouseReport(url string) tea.Cmd {
+func (m *Model) getLighthouseReport(url string) (tea.Model, tea.Cmd) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cmd := &runningCmd{ctx: ctx, cancel: cancel}
 
-	return func() tea.Msg {
+	return m, func() tea.Msg {
 		data, err := report.RunLighthouse(cmd.ctx, url)
 
 		defer cmd.cancel()
