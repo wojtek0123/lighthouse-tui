@@ -3,6 +3,7 @@ package store
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -172,9 +173,16 @@ func (ss Summaries) Sort() {
 }
 
 // InsertSummary inserts summary to slice.
-func InsertSummary(g GroupedSummaries, s Summary) GroupedSummaries {
-	hostname := s.Hostname()
-	g[hostname] = append(g[hostname], s)
+func (g *GroupedSummaries) Insert(s Summary) {
+	if *g == nil {
+		*g = make(GroupedSummaries)
+	}
 
-	return g
+	hostname := s.Hostname()
+	(*g)[hostname] = append((*g)[hostname], s)
+}
+
+// SortedHostnames sorts grouped summaries by hostname names.
+func (g GroupedSummaries) SortedHostnames() []string {
+	return slices.Sorted(maps.Keys(g))
 }
