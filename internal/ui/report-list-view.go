@@ -157,8 +157,8 @@ func (v *ReportListView) SetSize(w, h int) {
 	v.updateTableHeaders(w)
 }
 
-// Focus sets if report list view is focus or not.
-func (v *ReportListView) Focus(f bool) {
+// SetFocus sets if report list view is focus or not.
+func (v *ReportListView) SetFocus(f bool) {
 	v.focused = f
 }
 

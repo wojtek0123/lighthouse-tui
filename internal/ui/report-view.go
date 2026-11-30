@@ -34,35 +34,6 @@ type progressMetric struct {
 // ClosedDetailsMsg is a Bubble Tea message dispatched when report is closed.
 type ClosedDetailsMsg struct{}
 
-// FetchedReportMsg is a Bubble Tea message dispatched when report has been generated.
-type FetchedReportMsg struct {
-	URL    string
-	output []byte
-	err    error
-}
-
-func getLighthouseReport(cmd *runningCmd, url string) tea.Cmd {
-	data, err := report.RunLighthouse(cmd.ctx, url)
-
-	return func() tea.Msg {
-		defer cmd.cancel()
-
-		if err != nil {
-			return FetchedReportMsg{
-				URL:    url,
-				output: nil,
-				err:    err,
-			}
-		}
-
-		return FetchedReportMsg{
-			URL:    url,
-			output: data,
-			err:    nil,
-		}
-	}
-}
-
 // ReportView represents the view model for displaying report results.
 type ReportView struct {
 	activeTab report.CategoryID
@@ -121,7 +92,7 @@ func (v ReportView) Update(msg tea.Msg) (ReportView, tea.Cmd) {
 			v.updateTableHeight()
 			return v, nil
 		case "esc":
-			return v.closeDetails()
+			return v, func() tea.Msg { return ClosedDetailsMsg{} }
 		case "[":
 			v.tabs.Previous()
 			v.activeTab = v.categories[v.tabs.Index()].ID
@@ -404,11 +375,7 @@ func (v *ReportView) SetReport(r *report.Report) {
 	v.report = r
 }
 
-// Focus sets if report view is focus or not.
-func (v *ReportView) Focus(f bool) {
+// SetFocus sets if report view is focus or not.
+func (v *ReportView) SetFocus(f bool) {
 	v.focused = f
-}
-
-func (v ReportView) closeDetails() (ReportView, tea.Cmd) {
-	return v, func() tea.Msg { return ClosedDetailsMsg{} }
 }

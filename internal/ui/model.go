@@ -49,6 +49,11 @@ type OpenReportMsg struct {
 	Report report.Report
 }
 
+// FetchedReportMsg is a Bubble Tea message dispatched when report has been generated.
+type FetchedReportMsg struct {
+	output []byte
+}
+
 type focusView int
 
 const (
@@ -122,6 +127,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "ctrl+c", "q":
 			return m, tea.Quit
 		case "esc":
+			// TODO: when cmd is running user cannot leave details.
 			if m.showModal {
 				return m.closeModal()
 			} else if m.cmd != nil {
@@ -134,6 +140,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cmd := &runningCmd{ctx: ctx, cancel: cancel}
 
+		// TODO: app is freezing while cmd is running
 		return m, getLighthouseReport(cmd, msg.URL)
 	// case RestartMsg:
 	// 	ctx, cancel := context.WithCancel(context.Background())
@@ -144,11 +151,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// 	return m, tea.Batch(getLighthouseReport(cmd, msg.URL), m.hostnamesView.spinner.Tick)
 	case FetchedReportMsg:
 		m.cmd = nil
-
-		if msg.err != nil {
-			return m, ThrowError(msg.err)
-		}
-
 		return m.fetchReport(msg.output)
 	case tea.WindowSizeMsg:
 		m.setWindowSize(msg.Width, msg.Height)
@@ -292,8 +294,8 @@ func (m *Model) fetchReport(output []byte) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) focusActiveView() {
-	m.reportListView.Focus(m.active == reportList)
-	m.reportView.Focus(m.active == reportDetails)
+	m.reportListView.SetFocus(m.active == reportList)
+	m.reportView.SetFocus(m.active == reportDetails)
 }
 
 func (m *Model) closeModal() (tea.Model, tea.Cmd) {
@@ -306,6 +308,22 @@ func insertSummary(summary store.Summary) tea.Cmd {
 	return func() tea.Msg {
 		return SummaryInsertedMsg{
 			summary: summary,
+		}
+	}
+}
+
+func getLighthouseReport(cmd *runningCmd, url string) tea.Cmd {
+	data, err := report.RunLighthouse(cmd.ctx, url)
+
+	if err != nil {
+		return ThrowError(err)
+	}
+
+	return func() tea.Msg {
+		defer cmd.cancel()
+
+		return FetchedReportMsg{
+			output: data,
 		}
 	}
 }
