@@ -340,11 +340,6 @@ func RenderPane(header, content string, width, height int, focus bool) string {
 	return lipgloss.NewStyle().Width(width).Height(height).Render(lipgloss.JoinVertical(lipgloss.Left, topBorder, body))
 }
 
-// SetReport sets lighthouse report.
-// func (v *ReportView) SetReport(r *report.Report) {
-// 	v.report = r
-// }
-
 // SetFocus sets if report view is focus or not.
 func (v *ReportView) SetFocus(f bool) {
 	v.focused = f

@@ -34,11 +34,6 @@ type SummaryInsertedMsg struct {
 	summary store.Summary
 }
 
-// // ReportViewSizeMsg is a Bubble Tea message dispatched when result view size is changed.
-// type ReportViewSizeMsg struct {
-// 	width, height int
-// }
-
 // SummariesLoadedMsg is a Bubble Tea message dispatched when summary is loaded.
 type SummariesLoadedMsg struct {
 	summaries store.Summaries
@@ -192,7 +187,7 @@ func (m Model) View() tea.View {
 	v.MouseMode = tea.MouseModeCellMotion
 
 	if m.error != nil {
-		// TODO: user cannot leave this screen. It should be a modal.
+		// TODO: user cannot leave this screen. It should be a modal or in status bar.
 		v.SetContent(m.error.Error())
 		return v
 	}
