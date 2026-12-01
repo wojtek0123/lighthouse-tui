@@ -11276,3 +11276,164 @@ debug 2026/11/25 14:15:33 Visible length 31
 debug 2026/11/25 14:15:33 Height 69
 debug 2026/11/25 14:15:33 Visible length 31
 debug 2026/11/25 14:15:33 Height 69
+debug 2026/12/01 10:18:23 audit ref agent-accessibility-tree
+debug 2026/12/01 10:18:23 audit ref webmcp-form-coverage
+debug 2026/12/01 10:18:23 audit ref webmcp-registered-tools
+debug 2026/12/01 10:18:23 audit ref webmcp-schema-validity
+debug 2026/12/01 10:18:23 audit ref cumulative-layout-shift
+debug 2026/12/01 10:18:23 audit ref llms-txt
+debug 2026/12/01 10:18:23 audit ref ard-schema
+debug 2026/12/01 10:18:27 audit ref first-contentful-paint
+debug 2026/12/01 10:18:27 audit ref largest-contentful-paint
+debug 2026/12/01 10:18:27 audit ref total-blocking-time
+debug 2026/12/01 10:18:27 audit ref cumulative-layout-shift
+debug 2026/12/01 10:18:27 audit ref speed-index
+debug 2026/12/01 10:18:27 audit ref cache-insight
+debug 2026/12/01 10:18:27 audit ref cls-culprits-insight
+debug 2026/12/01 10:18:27 audit ref document-latency-insight
+debug 2026/12/01 10:18:27 audit ref dom-size-insight
+debug 2026/12/01 10:18:27 audit ref duplicated-javascript-insight
+debug 2026/12/01 10:18:27 audit ref font-display-insight
+debug 2026/12/01 10:18:27 audit ref forced-reflow-insight
+debug 2026/12/01 10:18:27 audit ref image-delivery-insight
+debug 2026/12/01 10:18:27 audit ref inp-breakdown-insight
+debug 2026/12/01 10:18:27 audit ref lcp-breakdown-insight
+debug 2026/12/01 10:18:27 audit ref lcp-discovery-insight
+debug 2026/12/01 10:18:27 audit ref legacy-javascript-insight
+debug 2026/12/01 10:18:27 audit ref modern-http-insight
+debug 2026/12/01 10:18:27 audit ref network-dependency-tree-insight
+debug 2026/12/01 10:18:27 audit ref render-blocking-insight
+debug 2026/12/01 10:18:27 audit ref third-parties-insight
+debug 2026/12/01 10:18:27 audit ref viewport-insight
+debug 2026/12/01 10:18:27 audit ref interactive
+debug 2026/12/01 10:18:27 audit ref max-potential-fid
+debug 2026/12/01 10:18:27 audit ref unminified-css
+debug 2026/12/01 10:18:27 audit ref unminified-javascript
+debug 2026/12/01 10:18:27 audit ref unused-css-rules
+debug 2026/12/01 10:18:27 audit ref unused-javascript
+debug 2026/12/01 10:18:27 audit ref total-byte-weight
+debug 2026/12/01 10:18:27 audit ref user-timings
+debug 2026/12/01 10:18:27 audit ref bootup-time
+debug 2026/12/01 10:18:27 audit ref mainthread-work-breakdown
+debug 2026/12/01 10:18:27 audit ref long-tasks
+debug 2026/12/01 10:18:27 audit ref non-composited-animations
+debug 2026/12/01 10:18:27 audit ref unsized-images
+debug 2026/12/01 10:18:27 audit ref bf-cache
+debug 2026/12/01 10:18:27 audit ref network-requests
+debug 2026/12/01 10:18:27 audit ref network-rtt
+debug 2026/12/01 10:18:27 audit ref network-server-latency
+debug 2026/12/01 10:18:27 audit ref main-thread-tasks
+debug 2026/12/01 10:18:27 audit ref diagnostics
+debug 2026/12/01 10:18:27 audit ref metrics
+debug 2026/12/01 10:18:27 audit ref screenshot-thumbnails
+debug 2026/12/01 10:18:27 audit ref final-screenshot
+debug 2026/12/01 10:18:27 audit ref script-treemap-data
+debug 2026/12/01 10:18:27 audit ref resource-summary
+debug 2026/12/01 10:18:27 audit ref redirects
+debug 2026/12/01 10:18:27 audit ref server-response-time
+debug 2026/12/01 10:18:27 audit ref layout-shifts
+debug 2026/12/01 10:18:30 audit ref agent-accessibility-tree
+debug 2026/12/01 10:18:30 audit ref webmcp-form-coverage
+debug 2026/12/01 10:18:30 audit ref webmcp-registered-tools
+debug 2026/12/01 10:18:30 audit ref webmcp-schema-validity
+debug 2026/12/01 10:18:30 audit ref cumulative-layout-shift
+debug 2026/12/01 10:18:30 audit ref llms-txt
+debug 2026/12/01 10:18:30 audit ref ard-schema
+debug 2026/12/01 10:19:14 rows length 6
+debug 2026/12/01 10:19:18 rows length 29
+debug 2026/12/01 10:19:21 rows length 63
+debug 2026/12/01 10:19:59 columns 3
+debug 2026/12/01 10:20:03 columns 4
+debug 2026/12/01 10:20:06 columns 3
+debug 2026/12/01 10:20:06 columns 3
+debug 2026/12/01 10:20:07 columns 3
+debug 2026/12/01 10:20:08 columns 4
+debug 2026/12/01 10:20:09 columns 4
+debug 2026/12/01 10:20:10 columns 3
+debug 2026/12/01 10:20:10 columns 3
+debug 2026/12/01 10:22:07 score 56237186582384
+debug 2026/12/01 10:22:07 score 56237186584080
+debug 2026/12/01 10:22:07 score 56237186584128
+debug 2026/12/01 10:22:07 score 56237186583136
+debug 2026/12/01 10:22:07 score 56237186583168
+debug 2026/12/01 10:22:07 score 56237186583176
+debug 2026/12/01 10:22:07 score 56237186583184
+debug 2026/12/01 10:22:07 score 56237186584136
+debug 2026/12/01 10:22:07 score 56237186582744
+debug 2026/12/01 10:22:07 score 56237186582752
+debug 2026/12/01 10:22:07 score 56237186584056
+debug 2026/12/01 10:22:07 score 56237186584072
+debug 2026/12/01 10:22:07 score 56237186584152
+debug 2026/12/01 10:22:07 score 56237186582760
+debug 2026/12/01 10:22:07 score 56237186582784
+debug 2026/12/01 10:22:07 score 56237186582648
+debug 2026/12/01 10:22:07 score 56237186583120
+debug 2026/12/01 10:22:07 score 56237186584088
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=0.5)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=0)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=0)
+debug 2026/12/01 10:22:20 score %!d(float64=0)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=0.5)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:20 score %!d(float64=0.5)
+debug 2026/12/01 10:22:20 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=0)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=0)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=0.5)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=0)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=0)
+debug 2026/12/01 10:22:26 score %!d(float64=0)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=0.5)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=1)
+debug 2026/12/01 10:22:26 score %!d(float64=0.5)
+debug 2026/12/01 10:22:26 score %!d(float64=1)

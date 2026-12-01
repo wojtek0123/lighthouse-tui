@@ -36,8 +36,7 @@ type ClosedDetailsMsg struct{}
 
 // ReportView represents the view model for displaying report results.
 type ReportView struct {
-	activeTab report.CategoryID
-	focused   bool
+	focused bool
 
 	categories []report.Category
 
@@ -95,35 +94,22 @@ func (v ReportView) Update(msg tea.Msg) (ReportView, tea.Cmd) {
 			return v, func() tea.Msg { return ClosedDetailsMsg{} }
 		case "[":
 			v.tabs.Previous()
-			v.activeTab = v.categories[v.tabs.Index()].ID
-			err := v.buildAudits()
 
-			if err != nil {
-				v.err = err
-			}
-
-			return v, nil
+			return v, v.buildAudits()
 		case "]":
 			v.tabs.Next()
-			v.activeTab = v.categories[v.tabs.Index()].ID
-			err := v.buildAudits()
 
-			if err != nil {
-				v.err = err
-			}
-			return v, nil
+			return v, v.buildAudits()
 		}
-	case ReportViewSizeMsg:
-		v.width = msg.width
-		v.height = msg.height
-		v.updateTableHeight()
-		v.table.SetWidth(msg.width)
 	case OpenReportMsg:
-		err := v.initView(msg.Report)
+		categories := slices.Collect(maps.Values(msg.Report.Categories))
 
-		if err != nil {
-			return v, ThrowError(err)
-		}
+		v.setCategories(categories)
+		v.report = &msg.Report
+		v.header.Init(msg.Report, categories)
+		v.showHeader = true
+
+		return v, v.buildAudits()
 	}
 
 	v.table, cmd = v.table.Update(msg)
@@ -131,34 +117,21 @@ func (v ReportView) Update(msg tea.Msg) (ReportView, tea.Cmd) {
 	return v, cmd
 }
 
-func (v *ReportView) initView(report report.Report) error {
-	categories := slices.Collect(maps.Values(report.Categories))
+func (v *ReportView) setCategories(categories []report.Category) {
 	tabs := make([]string, 0, len(categories))
-
-	// report.SortCategories(categories)
+	report.SortCategories(categories)
 
 	for _, c := range categories {
 		tabs = append(tabs, c.Title)
 	}
 
-	v.categories = categories
-	v.report = &report
-	v.tabs.SetTabs(tabs)
-	v.header.Init(report, categories)
-	v.showHeader = true
-
-	err := v.buildAudits()
-
-	if err != nil {
-		return fmt.Errorf("audit building: %w", err)
+	if len(tabs) == 0 {
+		return
 	}
 
-	return nil
-}
-
-// SetActiveTab sets which tab is currently active.
-func (v *ReportView) SetActiveTab(tab report.CategoryID) {
-	v.activeTab = tab
+	v.tabs.SetTabs(tabs)
+	v.tabs.SetActive(0)
+	v.categories = categories
 }
 
 // View returns ui of ReportView as string.
@@ -209,7 +182,7 @@ func (v *ReportView) updateTableHeight() {
 	v.table.SetHeight(max(v.height-lipgloss.Height(v.tabs.View())-headerHeight-metricsHeight, 1))
 }
 
-func (v *ReportView) buildAudits() error {
+func (v *ReportView) buildAudits() tea.Cmd {
 	v.table.SetRows([]table.Row{})
 	v.metrics = make([]progressMetric, 0)
 	v.overviewScores = make([]progressMetric, 0)
@@ -226,7 +199,7 @@ func (v *ReportView) buildAudits() error {
 			metric, ok := v.report.Audits[ref.ID]
 
 			if !ok {
-				return fmt.Errorf("expected Audit %T", metric)
+				return ThrowError(fmt.Errorf("expected Audit %T", metric))
 			}
 
 			v.metrics = append(v.metrics, progressMetric{label: metric.Title, score: *metric.Score})
@@ -234,18 +207,10 @@ func (v *ReportView) buildAudits() error {
 			audit, ok := v.report.Audits[ref.ID]
 
 			if !ok {
-				return fmt.Errorf("expected Audit but got %T", audit)
+				return ThrowError(fmt.Errorf("expected Audit but got %T", audit))
 			}
 
-			// score := 0.0
-			//
-			// if audit.Score != nil {
-			// 	score = *audit.Score
-			// } else {
-			// 	score = 1.1
-			// }
-
-			indicator := scoreIndicator(audit)
+			indicator := scoreIndicator(audit.Score)
 			priority := strconv.Itoa(audit.ScorePriority())
 
 			row := table.Row{
@@ -255,7 +220,7 @@ func (v *ReportView) buildAudits() error {
 				audit.Title,
 			}
 
-			if v.activeTab == report.PerformanceCategoryID || v.activeTab == report.AgenticBrowsingCategoryID {
+			if v.IsActiveTab(report.PerformanceCategoryID) || v.IsActiveTab(report.AgenticBrowsingCategoryID) {
 				row = table.Row{priority, indicator, audit.DisplayValue, ref.Group, audit.Title}
 			}
 
@@ -273,21 +238,26 @@ func (v *ReportView) buildAudits() error {
 		}
 	}
 
-	v.table.SetColumns(buildColumns(v.activeTab, v.width))
+	v.table.SetColumns(buildColumns(v.tabs.Active(), v.width))
 	v.table.SetRows(rows)
 	v.table.SetCursor(0)
 
 	return nil
 }
 
-func buildColumns(activeTab report.CategoryID, width int) []table.Column {
+// IsActiveTab checks if provided category is active.
+func (v ReportView) IsActiveTab(c report.CategoryID) bool {
+	return v.tabs.Active() == report.CategoryOrder[c]
+}
+
+func buildColumns(activeTab, width int) []table.Column {
 	columns := []table.Column{
 		{Title: "", Width: 1},
 		{Title: "Category", Width: 30},
 		{Title: "Name", Width: width - 39},
 	}
 
-	if activeTab == report.PerformanceCategoryID || activeTab == report.AgenticBrowsingCategoryID {
+	if activeTab == report.CategoryOrder[report.PerformanceCategoryID] || activeTab == report.CategoryOrder[report.AgenticBrowsingCategoryID] {
 		columns = slices.Insert(columns, 1, table.Column{Title: "Savings", Width: 26})
 		columns[3].Width = width - 67
 	}
@@ -295,15 +265,15 @@ func buildColumns(activeTab report.CategoryID, width int) []table.Column {
 	return columns
 }
 
-func scoreIndicator(a report.Audit) string {
-	if a.Score == nil {
+func scoreIndicator(s *float64) string {
+	if s == nil {
 		return missingIndicatorStyle.Render("○")
 	}
 
 	switch {
-	case *a.Score >= report.NeedImprovementThreshold:
+	case *s >= report.NeedImprovementThreshold:
 		return goodIndicatorStyle.Render("●")
-	case *a.Score >= report.PoorThreshold:
+	case *s >= report.PoorThreshold:
 		return averageIndicatorStyle.Render("■")
 	default:
 		return poorIndicatorStyle.Render("▲")
@@ -370,12 +340,15 @@ func RenderPane(header, content string, width, height int, focus bool) string {
 	return lipgloss.NewStyle().Width(width).Height(height).Render(lipgloss.JoinVertical(lipgloss.Left, topBorder, body))
 }
 
-// SetReport sets lighthouse report.
-func (v *ReportView) SetReport(r *report.Report) {
-	v.report = r
-}
-
 // SetFocus sets if report view is focus or not.
 func (v *ReportView) SetFocus(f bool) {
 	v.focused = f
+}
+
+// SetSize sets width and height.
+func (v *ReportView) SetSize(w, h int) {
+	v.width = w
+	v.height = h
+	v.updateTableHeight()
+	v.table.SetWidth(w)
 }

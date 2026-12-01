@@ -34,11 +34,6 @@ type SummaryInsertedMsg struct {
 	summary store.Summary
 }
 
-// ReportViewSizeMsg is a Bubble Tea message dispatched when result view size is changed.
-type ReportViewSizeMsg struct {
-	width, height int
-}
-
 // SummariesLoadedMsg is a Bubble Tea message dispatched when summary is loaded.
 type SummariesLoadedMsg struct {
 	summaries store.Summaries
@@ -149,6 +144,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.fetchReport(msg.output)
 	case tea.WindowSizeMsg:
 		m.setWindowSize(msg.Width, msg.Height)
+		return m, nil
 	case ErrMsg:
 		m.error = msg.err
 		return m, nil
@@ -191,7 +187,7 @@ func (m Model) View() tea.View {
 	v.MouseMode = tea.MouseModeCellMotion
 
 	if m.error != nil {
-		// TODO: user cannot leave this screen. It should be a modal.
+		// TODO: user cannot leave this screen. It should be a modal or in status bar.
 		v.SetContent(m.error.Error())
 		return v
 	}
@@ -215,6 +211,7 @@ func (m *Model) setWindowSize(w, h int) {
 	m.width = w
 	m.height = h
 	m.reportListView.SetSize(w, h)
+	m.reportView.SetSize(w, h)
 }
 
 func (m *Model) openReport(id uuid.UUID) (tea.Model, tea.Cmd) {
@@ -262,11 +259,11 @@ func (m *Model) fetchReport(output []byte) (tea.Model, tea.Cmd) {
 		URL:       r.FinalURL,
 		CreatedAt: createdAt,
 		Scores: store.Score{
-			Performance:     r.Metrics()[report.PerformanceCategoryID],
-			Accessibility:   r.Metrics()[report.AccessibilityCategoryID],
-			BestPractices:   r.Metrics()[report.BestPractisesCategoryID],
-			SEO:             r.Metrics()[report.SeoCategoryID],
-			AgenticBrowsing: r.Metrics()[report.AgenticBrowsingCategoryID],
+			Performance:     r.Metric(report.PerformanceCategoryID),
+			Accessibility:   r.Metric(report.AccessibilityCategoryID),
+			BestPractices:   r.Metric(report.BestPractisesCategoryID),
+			SEO:             r.Metric(report.SeoCategoryID),
+			AgenticBrowsing: r.Metric(report.AgenticBrowsingCategoryID),
 		},
 	}
 
@@ -282,8 +279,6 @@ func (m *Model) fetchReport(output []byte) (tea.Model, tea.Cmd) {
 	if err != nil {
 		return m, ThrowError(err)
 	}
-
-	m.reportView.SetReport(r)
 
 	// TODO: config option: open_after_run = auto | ask | never
 	return m, insertSummary(summary)

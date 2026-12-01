@@ -10,7 +10,6 @@ import (
 // Tab represents tabs state, manages tabs, and active and focus state.
 type Tab struct {
 	items []string
-	focus bool
 	index int
 }
 
@@ -27,7 +26,7 @@ func (t *Tab) View() string {
 	tabs := []string{}
 
 	for i, tab := range t.items {
-		if i == t.index && t.focus {
+		if i == t.index {
 			tabs = append(tabs, activeTabStyle.Render(tab))
 		} else {
 			tabs = append(tabs, inactiveStyle.Render(tab))
@@ -50,11 +49,6 @@ func (t *Tab) SetActive(i int) {
 // Active return active tab index.
 func (t Tab) Active() int {
 	return t.index
-}
-
-// SetFocus sets which tab is focus.
-func (t *Tab) SetFocus(focus bool) {
-	t.focus = focus
 }
 
 // Next changes tab index to next.
