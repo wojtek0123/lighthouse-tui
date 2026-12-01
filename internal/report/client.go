@@ -221,15 +221,9 @@ func SortCategories(categories []Category) {
 	})
 }
 
-// Metrics return score of basic report metrics.
-func (r *Report) Metrics() map[CategoryID]int {
-	return map[CategoryID]int{
-		PerformanceCategoryID:     scoreToInt(r.Categories[PerformanceCategoryID].Score),
-		AccessibilityCategoryID:   scoreToInt(r.Categories[AccessibilityCategoryID].Score),
-		BestPractisesCategoryID:   scoreToInt(r.Categories[BestPractisesCategoryID].Score),
-		SeoCategoryID:             scoreToInt(r.Categories[SeoCategoryID].Score),
-		AgenticBrowsingCategoryID: scoreToInt(r.Categories[AgenticBrowsingCategoryID].Score),
-	}
+// Metric return score of provided category.
+func (r *Report) Metric(c CategoryID) int {
+	return scoreToInt(r.Categories[c].Score)
 }
 
 func scoreToInt(score float64) int {
