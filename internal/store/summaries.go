@@ -125,10 +125,10 @@ func (s *SummaryStore) Restore(id uuid.UUID) error {
 }
 
 // HardDelete permanently delets report and summary files.
-func (s *SummaryStore) HardDelete(id string) error {
+func (s *SummaryStore) HardDelete(id uuid.UUID) error {
 	files := []string{
-		id + reportTmpFileSuffix,
-		id + summaryTmpFileSuffix,
+		id.String() + reportTmpFileSuffix,
+		id.String() + summaryTmpFileSuffix,
 	}
 
 	errs := make([]error, 0, len(files))

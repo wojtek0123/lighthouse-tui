@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -17,9 +18,18 @@ type ReportSelectedMsg struct {
 	ID uuid.UUID
 }
 
-// DeletedSummaryMsg is a Bubble tea message dispatched when summary report is deleted.
-type DeletedSummaryMsg struct {
-	Summary store.Summary
+// ReportDeletedMsg is a Bubble tea message dispatched when summary report is deleted.
+type ReportDeletedMsg struct {
+	Hostname string
+	ID       uuid.UUID
+}
+
+// HostnameDeletedMsg is a Bubble tea message dispatched when summary report is deleted.
+type HostnameDeletedMsg struct {
+	Hostname     string
+	IDs          []uuid.UUID
+	Err          error
+	IsAllDeleted bool
 }
 
 // DeletedHostnameMsg is a Bubble tea message dispatched when all reports are deleted which belongs to a deleted hostname.
@@ -57,37 +67,28 @@ func (v ReportListView) Update(msg tea.Msg) (ReportListView, tea.Cmd) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "d":
-			rowID, isParent := v.expandableTable.SelectedRowID()
-
-			if isParent {
-				// TODO:not implemented
-				return v, nil
-			}
-
-			id, err := uuid.Parse(rowID)
-			if err != nil {
-				return v, ThrowError(err)
-			}
-
-			return v, v.deleteReport(id)
+			return v.DeleteRow()
 		case "enter":
-			rowID, isParent := v.expandableTable.SelectedRowID()
-
-			if isParent {
-				return v, nil
-			}
-
-			id, err := uuid.Parse(rowID)
-
-			if err != nil {
-				return v, ThrowError(err)
-			}
-
-			return v, selectReportCmd(id)
+			return v.SelectReport()
 		}
-	case DeletedSummaryMsg:
-		v.removeSummary(msg.Summary)
+	case HostnameDeletedMsg:
+		if msg.IsAllDeleted {
+			delete(v.grouped, msg.Hostname)
+		} else {
+			for _, id := range msg.IDs {
+				v.omitSummary(msg.Hostname, id)
+			}
+		}
+
+		v.updateTableRows()
+
 		return v, nil
+	case ReportDeletedMsg:
+		v.omitSummary(msg.Hostname, msg.ID)
+		v.updateTableRows()
+
+		return v, nil
+
 	case SummariesLoadedMsg:
 		v.grouped = msg.summaries.GroupByHostname()
 		v.updateTableRows()
@@ -109,23 +110,77 @@ func (v *ReportListView) insertSummary(s store.Summary) {
 	v.updateTableRows()
 }
 
-func (v *ReportListView) removeSummary(s store.Summary) {
+func (v ReportListView) deleteHostname(hostname string, ids []uuid.UUID) tea.Cmd {
+	return func() tea.Msg {
+		errs := []error{}
+		deleted := []uuid.UUID{}
+
+		for _, id := range ids {
+			if err := v.summaryStore.SoftDelete(id); err != nil {
+				errs = append(errs, err)
+				continue
+			}
+
+			if err := v.reportStore.SoftDelete(id); err != nil {
+				if rerr := v.summaryStore.Restore(id); rerr != nil {
+					err = errors.Join(err, rerr)
+				}
+
+				errs = append(errs, err)
+				continue
+			}
+
+			if err := v.summaryStore.HardDelete(id); err != nil {
+				errs = append(errs, err)
+				continue
+			}
+
+			deleted = append(deleted, id)
+		}
+
+		return HostnameDeletedMsg{
+			Hostname:     hostname,
+			IDs:          deleted,
+			Err:          errors.Join(errs...),
+			IsAllDeleted: len(ids) == len(deleted),
+		}
+	}
+}
+
+func (v *ReportListView) omitSummary(hostname string, id uuid.UUID) {
+	summaries := v.grouped[hostname]
+
+	i := slices.IndexFunc(summaries, func(s store.Summary) bool {
+		return s.ID == id
+	})
+	if i == -1 {
+		return
+	}
+
+	v.grouped[hostname] = slices.Delete(v.grouped[hostname], i, i+1)
+
+	if len(v.grouped[hostname]) == 0 {
+		delete(v.grouped, hostname)
+	}
+}
+
+func (v *ReportListView) UpdateSummaries(s store.Summary) {
 	h := s.Hostname()
 
-	list := v.grouped[h]
-	i := slices.IndexFunc(list, func(x store.Summary) bool {
+	summaries := v.grouped[h]
+	i := slices.IndexFunc(summaries, func(x store.Summary) bool {
 		return x.ID == s.ID
 	})
 	if i == -1 {
 		return
 	}
 
-	list = slices.Delete(list, i, i+1)
+	summaries = slices.Delete(summaries, i, i+1)
 
-	if len(list) == 0 {
+	if len(summaries) == 0 {
 		delete(v.grouped, h)
 	} else {
-		v.grouped[h] = list
+		v.grouped[h] = summaries
 	}
 
 	v.updateTableRows()
@@ -148,14 +203,8 @@ func (v *ReportListView) updateTableRows() {
 	v.expandableTable.SetRows(rows)
 }
 
-func (v *ReportListView) deleteReport(id uuid.UUID) tea.Cmd {
+func (v *ReportListView) deleteReport(hostname string, id uuid.UUID) tea.Cmd {
 	return func() tea.Msg {
-		s, err := v.summaryStore.Load(id)
-
-		if err != nil {
-			return ErrMsg{err: err}
-		}
-
 		if err := v.summaryStore.SoftDelete(id); err != nil {
 			return ThrowError(err)
 		}
@@ -168,8 +217,13 @@ func (v *ReportListView) deleteReport(id uuid.UUID) tea.Cmd {
 			return ThrowError(err)
 		}
 
-		return DeletedSummaryMsg{
-			Summary: s,
+		if err := v.summaryStore.HardDelete(id); err != nil {
+			return ThrowError(err)
+		}
+
+		return ReportDeletedMsg{
+			Hostname: hostname,
+			ID:       id,
 		}
 	}
 }
@@ -229,8 +283,54 @@ func (v *ReportListView) SetFocus(f bool) {
 	v.focused = f
 }
 
-func selectReportCmd(id uuid.UUID) tea.Cmd {
-	return func() tea.Msg { return ReportSelectedMsg{ID: id} }
+func (v ReportListView) SelectReport() (ReportListView, tea.Cmd) {
+	row := v.expandableTable.Selected()
+
+	if row != nil {
+		return v, nil
+	}
+
+	if !row.IsChild {
+		return v, nil
+	}
+
+	id, err := uuid.Parse(row.Child.ID)
+
+	if err != nil {
+		return v, ThrowError(err)
+	}
+
+	return v, func() tea.Msg {
+		return ReportSelectedMsg{ID: id}
+	}
+}
+
+func (v ReportListView) DeleteRow() (ReportListView, tea.Cmd) {
+	row := v.expandableTable.Selected()
+
+	if row == nil {
+		return v, nil
+	}
+
+	if row.IsChild {
+		id, err := uuid.Parse(row.Child.ID)
+
+		if err != nil {
+			return v, ThrowError(fmt.Errorf("row child id parsing: %w", err))
+		}
+
+		return v, v.deleteReport(row.Parent.ID, id)
+	}
+
+	hostname := row.Parent.ID
+	summaries := v.grouped[hostname]
+	ids := []uuid.UUID{}
+
+	for _, s := range summaries {
+		ids = append(ids, s.ID)
+	}
+
+	return v, v.deleteHostname(hostname, ids)
 }
 
 // func timeAgo(t time.Time) string {
