@@ -1,6 +1,9 @@
 package ui
 
 import (
+	"errors"
+	"maps"
+	"slices"
 	"strconv"
 	"uuid"
 
@@ -9,25 +12,38 @@ import (
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/components"
 )
 
-// SelectReportMsg is a Bubble tea message dispatched when report is selected.
-type SelectReportMsg struct {
+// ReportSelectedMsg is a Bubble tea message dispatched when report is selected.
+type ReportSelectedMsg struct {
 	ID uuid.UUID
 }
 
+// DeletedSummaryMsg is a Bubble tea message dispatched when summary report is deleted.
+type DeletedSummaryMsg struct {
+	Summary store.Summary
+}
+
+// DeletedSummaryMsg is a Bubble tea message dispatched when summary report is deleted.
+type DeletedHostnameMsg struct{}
+
 // ReportListView represents state of the view.
 type ReportListView struct {
-	summariesByHostname store.GroupedSummaries
-	expandableTable     *components.ExpandableTable
+	grouped         store.GroupedSummaries
+	expandableTable *components.ExpandableTable
+
+	summaryStore *store.SummaryStore
+	reportStore  *store.ReportStore
 
 	focused bool
 }
 
 // NewReportListView creates new instance of ReportListView.
-func NewReportListView() *ReportListView {
+func NewReportListView(summaryStore *store.SummaryStore, reportStore *store.ReportStore) *ReportListView {
 	return &ReportListView{
-		expandableTable:     components.NewExpandableTable(),
-		summariesByHostname: store.NewGroupedSummaries(),
-		focused:             false,
+		expandableTable: components.NewExpandableTable(),
+		grouped:         store.NewGroupedSummaries(),
+		focused:         false,
+		summaryStore:    summaryStore,
+		reportStore:     reportStore,
 	}
 }
 
@@ -39,16 +55,29 @@ func (v ReportListView) Update(msg tea.Msg) (ReportListView, tea.Cmd) {
 
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
-		//nolint:gocritic
 		switch msg.String() {
-		case "enter":
-			childRow, ok := v.expandableTable.SelectedChildRow()
+		case "d":
+			rowId, isParent := v.expandableTable.SelectedRowID()
 
-			if !ok {
+			if isParent {
+				// TODO:not implemented
+				return v, nil
+			} else {
+				id, err := uuid.Parse(rowId)
+				if err != nil {
+					return v, ThrowError(err)
+				}
+
+				return v, v.deleteReport(id)
+			}
+		case "enter":
+			rowId, isParent := v.expandableTable.SelectedRowID()
+
+			if isParent {
 				return v, nil
 			}
 
-			id, err := uuid.Parse(childRow.ID)
+			id, err := uuid.Parse(rowId)
 
 			if err != nil {
 				return v, ThrowError(err)
@@ -56,9 +85,12 @@ func (v ReportListView) Update(msg tea.Msg) (ReportListView, tea.Cmd) {
 
 			return v, selectReportCmd(id)
 		}
+	case DeletedSummaryMsg:
+		v.removeSummary(msg.Summary)
+		return v, nil
 	case SummariesLoadedMsg:
-		v.summariesByHostname = msg.summaries.GroupByHostname()
-		v.initTableRows()
+		v.grouped = msg.summaries.GroupByHostname()
+		v.updateTableRows()
 		return v, nil
 	case SummaryInsertedMsg:
 		v.insertSummary(msg.summary)
@@ -73,25 +105,43 @@ func (v ReportListView) Update(msg tea.Msg) (ReportListView, tea.Cmd) {
 
 func (v *ReportListView) insertSummary(s store.Summary) {
 	h := s.Hostname()
-
-	if _, exists := v.summariesByHostname[h]; !exists {
-		v.expandableTable.InsertRow(buildRow(s))
-	} else {
-		v.expandableTable.InsertChildRow(h, buildChildRow(s))
-	}
-
-	v.summariesByHostname[h] = append(v.summariesByHostname[h], s)
+	v.grouped[h] = append(v.grouped[h], s)
+	v.updateTableRows()
 }
 
-func (v *ReportListView) initTableRows() {
-	rows := make([]components.TableRow, 0, len(v.summariesByHostname))
+func (v *ReportListView) removeSummary(s store.Summary) {
+	h := s.Hostname()
 
-	for hostname, summaries := range v.summariesByHostname {
+	list := v.grouped[h]
+	i := slices.IndexFunc(list, func(x store.Summary) bool {
+		return x.ID == s.ID
+	})
+	if i == -1 {
+		return
+	}
+
+	list = slices.Delete(list, i, i+1)
+
+	if len(list) == 0 {
+		delete(v.grouped, h)
+	} else {
+		v.grouped[h] = list
+	}
+
+	v.updateTableRows()
+}
+
+func (v *ReportListView) updateTableRows() {
+	hostnames := slices.Sorted(maps.Keys(v.grouped))
+	rows := make([]components.TableRow, 0, len(hostnames))
+
+	for _, h := range hostnames {
+		v.grouped[h].Sort()
+
 		rows = append(rows, components.TableRow{
-			ID:       hostname,
-			Values:   []string{hostname},
-			Expanded: false,
-			Children: buildRowChildren(summaries),
+			ID:       h,
+			Values:   []string{h},
+			Children: buildRowChildren(v.grouped[h]),
 		})
 	}
 
@@ -102,8 +152,33 @@ func buildRow(s store.Summary) components.TableRow {
 	return components.TableRow{
 		ID:       s.Hostname(),
 		Values:   []string{s.Hostname()},
-		Expanded: false,
 		Children: buildRowChildren(store.Summaries{s}),
+	}
+}
+
+func (v *ReportListView) deleteReport(id uuid.UUID) tea.Cmd {
+	return func() tea.Msg {
+		s, err := v.summaryStore.Load(id)
+
+		if err != nil {
+			return ErrMsg{err: err}
+		}
+
+		if err := v.summaryStore.SoftDelete(id); err != nil {
+			return ThrowError(err)
+		}
+
+		if err := v.reportStore.SoftDelete(id); err != nil {
+			if rerr := v.summaryStore.Restore(id); rerr != nil {
+				err = errors.Join(err, rerr)
+			}
+
+			return ThrowError(err)
+		}
+
+		return DeletedSummaryMsg{
+			Summary: s,
+		}
 	}
 }
 
@@ -163,7 +238,7 @@ func (v *ReportListView) SetFocus(f bool) {
 }
 
 func selectReportCmd(id uuid.UUID) tea.Cmd {
-	return func() tea.Msg { return SelectReportMsg{ID: id} }
+	return func() tea.Msg { return ReportSelectedMsg{ID: id} }
 }
 
 // func timeAgo(t time.Time) string {
