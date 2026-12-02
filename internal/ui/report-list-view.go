@@ -22,7 +22,7 @@ type DeletedSummaryMsg struct {
 	Summary store.Summary
 }
 
-// DeletedSummaryMsg is a Bubble tea message dispatched when summary report is deleted.
+// DeletedHostnameMsg is a Bubble tea message dispatched when all reports are deleted which belongs to a deleted hostname.
 type DeletedHostnameMsg struct{}
 
 // ReportListView represents state of the view.
@@ -57,27 +57,27 @@ func (v ReportListView) Update(msg tea.Msg) (ReportListView, tea.Cmd) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "d":
-			rowId, isParent := v.expandableTable.SelectedRowID()
+			rowID, isParent := v.expandableTable.SelectedRowID()
 
 			if isParent {
 				// TODO:not implemented
 				return v, nil
-			} else {
-				id, err := uuid.Parse(rowId)
-				if err != nil {
-					return v, ThrowError(err)
-				}
-
-				return v, v.deleteReport(id)
 			}
+
+			id, err := uuid.Parse(rowID)
+			if err != nil {
+				return v, ThrowError(err)
+			}
+
+			return v, v.deleteReport(id)
 		case "enter":
-			rowId, isParent := v.expandableTable.SelectedRowID()
+			rowID, isParent := v.expandableTable.SelectedRowID()
 
 			if isParent {
 				return v, nil
 			}
 
-			id, err := uuid.Parse(rowId)
+			id, err := uuid.Parse(rowID)
 
 			if err != nil {
 				return v, ThrowError(err)
@@ -146,14 +146,6 @@ func (v *ReportListView) updateTableRows() {
 	}
 
 	v.expandableTable.SetRows(rows)
-}
-
-func buildRow(s store.Summary) components.TableRow {
-	return components.TableRow{
-		ID:       s.Hostname(),
-		Values:   []string{s.Hostname()},
-		Children: buildRowChildren(store.Summaries{s}),
-	}
 }
 
 func (v *ReportListView) deleteReport(id uuid.UUID) tea.Cmd {

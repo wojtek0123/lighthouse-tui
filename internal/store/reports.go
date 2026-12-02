@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"uuid"
 
 	"github.com/wojtek0123/lighthouse-tui/internal/report"
@@ -18,28 +17,33 @@ const (
 
 // ReportStore manages reports on local disk.
 type ReportStore struct {
-	dir string
+	root *os.Root
 }
 
 // NewReportStore creates report store to manage report locally.
-func NewReportStore(dir string) *ReportStore {
-	return &ReportStore{dir: dir}
+func NewReportStore(dir string) (*ReportStore, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, fmt.Errorf("open store root: %w", err)
+	}
+
+	return &ReportStore{root: root}, nil
 }
 
 // Save stores a report on local disk in app dir.
 func (s *ReportStore) Save(id uuid.UUID, data []byte) error {
-	path := filepath.Join(s.dir, id.String()+reportFileSuffix)
+	name := id.String() + reportFileSuffix
 
-	if err := os.WriteFile(path, data, writePermission); err != nil {
+	if err := s.root.WriteFile(name, data, writePermission); err != nil {
 		return fmt.Errorf("failed to save report %w", err)
 	}
 
 	return nil
 }
 
-// Delete delets report from local disk. Make sure you deleted a report summary of this report.
+// SoftDelete renames report by adding a suffix ".tmp". Make sure you deleted a report summary of this report.
 func (s *ReportStore) SoftDelete(id uuid.UUID) error {
-	if err := os.Rename(filepath.Join(s.dir, id.String()+reportFileSuffix), filepath.Join(s.dir, id.String()+reportTmpFileSuffix)); err != nil {
+	if err := s.root.Rename(id.String()+reportFileSuffix, id.String()+reportTmpFileSuffix); err != nil {
 		return fmt.Errorf("error moving report summary: %w", err)
 	}
 
@@ -48,21 +52,29 @@ func (s *ReportStore) SoftDelete(id uuid.UUID) error {
 
 // Load reads report from local disk based on ID.
 func (s *ReportStore) Load(id uuid.UUID) (*report.Report, error) {
-	path := filepath.Join(s.dir, id.String()+reportFileSuffix)
-
-	f, err := os.Open(path)
+	name := id.String() + reportFileSuffix
+	f, err := s.root.Open(name)
 
 	if err != nil {
-		return nil, fmt.Errorf("open report %s: %w", path, err)
+		return nil, fmt.Errorf("open report %s: %w", name, err)
 	}
 
-	defer f.Close()
+	defer func() {
+		if cerr := f.Close(); cerr != nil && err == nil {
+			err = fmt.Errorf("close file open: %w", cerr)
+		}
+	}()
 
 	var r report.Report
 
 	if err := json.NewDecoder(f).Decode(&r); err != nil {
-		return nil, fmt.Errorf("decode report %s: %w", path, err)
+		return nil, fmt.Errorf("decode report %s: %w", name, err)
 	}
 
 	return &r, nil
+}
+
+// Close closes report store root.
+func (s *ReportStore) Close() error {
+	return fmt.Errorf("report store root close: %w", s.root.Close())
 }

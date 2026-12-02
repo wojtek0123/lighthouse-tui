@@ -77,10 +77,7 @@ type Model struct {
 }
 
 // InitialModel creates initial state of the app.
-func InitialModel(dir string) Model {
-	rStore := store.NewReportStore(dir)
-	sStore := store.NewSummaryStore(dir)
-
+func InitialModel(sStore *store.SummaryStore, rStore *store.ReportStore) (Model, error) {
 	return Model{
 		reportListView: NewReportListView(sStore, rStore),
 		reportView:     NewReportView(rStore),
@@ -89,7 +86,7 @@ func InitialModel(dir string) Model {
 		reportsStore:   rStore,
 		summariesStore: sStore,
 		active:         reportList,
-	}
+	}, nil
 }
 
 // Init returns tea.Cmd to keep up to date others views.

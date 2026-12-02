@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -20,7 +19,7 @@ const (
 
 // SummaryStore represents store state.
 type SummaryStore struct {
-	dir string
+	root *os.Root
 }
 
 // Score represents field in summary which holds basic score of lighthouse categories.
@@ -52,8 +51,13 @@ func NewGroupedSummaries() GroupedSummaries {
 }
 
 // NewSummaryStore creates summary store instance.
-func NewSummaryStore(dir string) *SummaryStore {
-	return &SummaryStore{dir: dir}
+func NewSummaryStore(dir string) (*SummaryStore, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, fmt.Errorf("open store root: %w", err)
+	}
+
+	return &SummaryStore{root: root}, nil
 }
 
 // Save writes file with summary.json suffix on local disk.
@@ -64,7 +68,7 @@ func (s *SummaryStore) Save(summary *Summary) error {
 		return fmt.Errorf("failed to marshal summary %w", err)
 	}
 
-	if err := os.WriteFile(filepath.Join(s.dir, summary.ID.String()+summaryFileSuffix), data, writePermission); err != nil {
+	if err := s.root.WriteFile(summary.ID.String()+summaryFileSuffix, data, writePermission); err != nil {
 		return fmt.Errorf("failed to save report summary %w", err)
 	}
 
@@ -73,7 +77,7 @@ func (s *SummaryStore) Save(summary *Summary) error {
 
 // List returns slice of summaries which are saved on local disk.
 func (s *SummaryStore) List() (Summaries, error) {
-	entries, err := os.ReadDir(s.dir)
+	entries, err := os.ReadDir(s.root.Name())
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to read summary files at application directory %w", err)
@@ -104,7 +108,7 @@ func (s *SummaryStore) List() (Summaries, error) {
 
 // SoftDelete moves report summary to temporary trash dir.
 func (s *SummaryStore) SoftDelete(id uuid.UUID) error {
-	if err := os.Rename(filepath.Join(s.dir, id.String()+summaryFileSuffix), filepath.Join(s.dir, id.String()+summaryTmpFileSuffix)); err != nil {
+	if err := s.root.Rename(id.String()+summaryFileSuffix, id.String()+summaryTmpFileSuffix); err != nil {
 		return fmt.Errorf("moving report summary: %w", err)
 	}
 
@@ -113,14 +117,14 @@ func (s *SummaryStore) SoftDelete(id uuid.UUID) error {
 
 // Restore restores report summary from temporary trash dir.
 func (s *SummaryStore) Restore(id uuid.UUID) error {
-	if err := os.Rename(filepath.Join(s.dir, id.String()+summaryTmpFileSuffix), filepath.Join(s.dir, id.String()+summaryFileSuffix)); err != nil {
+	if err := s.root.Rename(id.String()+summaryTmpFileSuffix, id.String()+summaryFileSuffix); err != nil {
 		return fmt.Errorf("restoring summary with %s ID: %w", id, err)
 	}
 
 	return nil
 }
 
-// HardDelete pernamently delets report and summary files.
+// HardDelete permanently delets report and summary files.
 func (s *SummaryStore) HardDelete(id string) error {
 	files := []string{
 		id + reportTmpFileSuffix,
@@ -130,7 +134,7 @@ func (s *SummaryStore) HardDelete(id string) error {
 	errs := make([]error, 0, len(files))
 
 	for _, f := range files {
-		if err := os.Remove(filepath.Join(s.dir, f)); err != nil {
+		if err := s.root.Remove(f); err != nil {
 			errs = append(errs, fmt.Errorf("deleting %s from trash: %w", f, err))
 		}
 	}
@@ -151,20 +155,11 @@ func (s *SummaryStore) Load(id uuid.UUID) (Summary, error) {
 // base directory. The name is resolved through os.Root, so it cannot escape
 // the directory (e.g. via "../" or symlinks).
 func (s *SummaryStore) loadByName(name string) (summary Summary, err error) {
-	root, err := os.OpenRoot(s.dir)
-	if err != nil {
-		return Summary{}, fmt.Errorf("open store dir %s: %w", s.dir, err)
-	}
-	defer func() {
-		if cerr := root.Close(); cerr != nil {
-			err = errors.Join(err, fmt.Errorf("close store dir: %w", cerr))
-		}
-	}()
-
-	f, err := root.Open(name)
+	f, err := s.root.Open(name)
 	if err != nil {
 		return Summary{}, fmt.Errorf("open file %s: %w", name, err)
 	}
+
 	defer func() {
 		if cerr := f.Close(); cerr != nil {
 			err = errors.Join(err, fmt.Errorf("close file %s: %w", name, cerr))
@@ -175,7 +170,12 @@ func (s *SummaryStore) loadByName(name string) (summary Summary, err error) {
 		return Summary{}, fmt.Errorf("decode summary %s: %w", name, err)
 	}
 
-	return summary, nil
+	return
+}
+
+// Close closes summary store root.
+func (s *SummaryStore) Close() error {
+	return fmt.Errorf("summary store root close: %w", s.root.Close())
 }
 
 // Path returns path from summary.

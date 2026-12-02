@@ -32,17 +32,3 @@ func CreateDir(path string) error {
 
 	return nil
 }
-
-// EmptyTrash pernamently deletes file from trash dir.
-func EmptyTrash() error {
-	dir, err := DefaultDir()
-
-	if err != nil {
-		return fmt.Errorf("empty trash default dir: %w", err)
-	}
-
-	if err := os.RemoveAll(filepath.Join(dir, "trash")); err != nil {
-		return fmt.Errorf("hard delete: %w", err)
-	}
-	return nil
-}

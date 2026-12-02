@@ -40,7 +40,29 @@ func run() (err error) {
 		return fmt.Errorf("failed to create app default directory %w", err)
 	}
 
-	p := tea.NewProgram(ui.InitialModel(dir))
+	sStore, err := store.NewSummaryStore(dir)
+
+	if err != nil {
+		return fmt.Errorf("create summary store: %w", err)
+	}
+
+	defer sStore.Close() //nolint:errcheck // shutdown, nothing to do on failure
+
+	rStore, err := store.NewReportStore(dir)
+
+	if err != nil {
+		return fmt.Errorf("create report store: %w", err)
+	}
+
+	defer rStore.Close() //nolint:errcheck // shutdown, nothing to do on failure
+
+	model, err := ui.InitialModel(sStore, rStore)
+
+	if err != nil {
+		return fmt.Errorf("initial model: %w", err)
+	}
+
+	p := tea.NewProgram(model)
 
 	if _, err := p.Run(); err != nil {
 		fmt.Printf("Error running program: %v\n", err)

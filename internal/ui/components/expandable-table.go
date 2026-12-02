@@ -219,7 +219,7 @@ func (t *ExpandableTable) Toggle(i int) {
 	t.UpdateVisible()
 }
 
-// SelectedRowId returns the id of selected row and if it is a parent row or not.
+// SelectedRowID returns the id of selected row and if it is a parent row or not.
 func (t *ExpandableTable) SelectedRowID() (string, bool) {
 	if t.cursor < 0 || t.cursor >= len(t.visible) {
 		return "", false
@@ -331,48 +331,6 @@ func (t *ExpandableTable) UpdateViewport() {
 	if t.end > count {
 		t.end = count
 	}
-}
-
-// // InsertRow inserts row to table.
-// func (t *ExpandableTable) InsertRow(row TableRow) {
-// 	t.rows = append(t.rows, &row)
-// 	t.flattenRows()
-// }
-//
-// // InsertChildRow inserts child to row in table.
-// func (t *ExpandableTable) InsertChildRow(rowID string, childRow TableChildRow) {
-// 	i := slices.IndexFunc(t.rows, func(row *TableRow) bool {
-// 		return rowID == row.ID
-// 	})
-//
-// 	t.rows[i].Children = append(t.rows[i].Children, childRow)
-// 	t.flattenRows()
-// }
-
-func (t ExpandableTable) Cursor() int {
-	return t.cursor
-}
-
-// func (t *ExpandableTable) DeleteRow() {
-// 	r := t.visible[t.cursor]
-//
-// 	if r.isChild {
-// 		r.parent.Children = slices.DeleteFunc(r.parent.Children, func(child TableChildRow) bool {
-// 			return child.ID == r.child.ID
-// 		})
-//
-// 		t.flatten = slices.DeleteFunc(t.flatten, func(row flatRow) bool {
-// 			return row.child.ID == r.child.ID
-// 		})
-// 	}
-//
-// 	t.UpdateVisible()
-// 	t.SetCursor(t.cursor - 1)
-// }
-
-func (t *ExpandableTable) SetCursor(i int) {
-	t.cursor = clamp(i, 0, len(t.visible)-1)
-	t.UpdateViewport()
 }
 
 func clamp(v, low, high int) int {
