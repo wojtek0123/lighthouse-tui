@@ -37,6 +37,7 @@ type TableHeader struct {
 	Width int
 }
 
+// FlattenRow reprensents row how user sees it after rendering table.
 type FlattenRow struct {
 	parentIdx int
 	IsChild   bool

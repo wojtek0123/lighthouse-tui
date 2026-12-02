@@ -67,9 +67,9 @@ func (v ReportListView) Update(msg tea.Msg) (ReportListView, tea.Cmd) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "d":
-			return v.DeleteRow()
+			return v.deleteRow()
 		case "enter":
-			return v.SelectReport()
+			return v.selectReport()
 		}
 	case HostnameDeletedMsg:
 		if msg.IsAllDeleted {
@@ -162,28 +162,6 @@ func (v *ReportListView) omitSummary(hostname string, id uuid.UUID) {
 	if len(v.grouped[hostname]) == 0 {
 		delete(v.grouped, hostname)
 	}
-}
-
-func (v *ReportListView) UpdateSummaries(s store.Summary) {
-	h := s.Hostname()
-
-	summaries := v.grouped[h]
-	i := slices.IndexFunc(summaries, func(x store.Summary) bool {
-		return x.ID == s.ID
-	})
-	if i == -1 {
-		return
-	}
-
-	summaries = slices.Delete(summaries, i, i+1)
-
-	if len(summaries) == 0 {
-		delete(v.grouped, h)
-	} else {
-		v.grouped[h] = summaries
-	}
-
-	v.updateTableRows()
 }
 
 func (v *ReportListView) updateTableRows() {
@@ -283,7 +261,7 @@ func (v *ReportListView) SetFocus(f bool) {
 	v.focused = f
 }
 
-func (v ReportListView) SelectReport() (ReportListView, tea.Cmd) {
+func (v ReportListView) selectReport() (ReportListView, tea.Cmd) {
 	row := v.expandableTable.Selected()
 
 	if row != nil {
@@ -305,7 +283,7 @@ func (v ReportListView) SelectReport() (ReportListView, tea.Cmd) {
 	}
 }
 
-func (v ReportListView) DeleteRow() (ReportListView, tea.Cmd) {
+func (v ReportListView) deleteRow() (ReportListView, tea.Cmd) {
 	row := v.expandableTable.Selected()
 
 	if row == nil {
