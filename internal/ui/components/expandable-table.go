@@ -2,7 +2,6 @@ package components
 
 import (
 	"math"
-	"slices"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -28,7 +27,6 @@ type TableChildRow struct {
 // TableRow reprensents table parent row with expandable children.
 type TableRow struct {
 	ID       string
-	Expanded bool
 	Values   []string
 	Children []TableChildRow
 }
@@ -39,20 +37,22 @@ type TableHeader struct {
 	Width int
 }
 
-type flatRow struct {
+// FlattenRow reprensents row how user sees it after rendering table.
+type FlattenRow struct {
 	parentIdx int
-	isChild   bool
-	parent    *TableRow
-	child     TableChildRow
+	IsChild   bool
+	Parent    *TableRow
+	Child     TableChildRow
 }
 
 // ExpandableTable reprensents table model.
 type ExpandableTable struct {
 	headers []TableHeader
 
-	rows    []*TableRow
-	flatten []flatRow
-	visible []*flatRow
+	rows     []*TableRow
+	flatten  []FlattenRow
+	visible  []*FlattenRow
+	expanded map[string]bool
 
 	cursor        int
 	width, height int
@@ -63,14 +63,15 @@ type ExpandableTable struct {
 // NewExpandableTable creates new table instance.
 func NewExpandableTable() *ExpandableTable {
 	return &ExpandableTable{
-		headers: []TableHeader{},
-		rows:    []*TableRow{},
-		cursor:  0,
-		width:   20,
-		height:  20,
-		start:   0,
-		end:     20,
-		mid:     10,
+		headers:  []TableHeader{},
+		rows:     []*TableRow{},
+		expanded: map[string]bool{},
+		cursor:   0,
+		width:    20,
+		height:   20,
+		start:    0,
+		end:      20,
+		mid:      10,
 	}
 }
 
@@ -127,7 +128,7 @@ func (t ExpandableTable) renderRowAt(i int) string {
 	r := *t.visible[i]
 
 	var row string
-	if r.isChild {
+	if r.IsChild {
 		row = t.renderChildRow(r)
 	} else {
 		row = t.renderRow(r)
@@ -139,19 +140,19 @@ func (t ExpandableTable) renderRowAt(i int) string {
 	return row
 }
 
-func (t ExpandableTable) renderRow(row flatRow) string {
+func (t ExpandableTable) renderRow(row FlattenRow) string {
 	widths := t.headerWidths()
 	cells := make([]string, 1, len(t.headers)+1)
 
 	icon := arrowRight
 
-	if row.parent.Expanded {
+	if t.expanded[row.Parent.ID] {
 		icon = arrowDown
 	}
 
 	cells[0] = cellStyle.Render(icon)
 
-	values := padSlice(row.parent.Values, len(t.headers))
+	values := padSlice(row.Parent.Values, len(t.headers))
 
 	for i, cell := range values {
 		w := widths[i]
@@ -161,13 +162,13 @@ func (t ExpandableTable) renderRow(row flatRow) string {
 	return lipgloss.JoinHorizontal(lipgloss.Left, cells...)
 }
 
-func (t ExpandableTable) renderChildRow(row flatRow) string {
+func (t ExpandableTable) renderChildRow(row FlattenRow) string {
 	widths := t.headerWidths()
 	cells := make([]string, 1, len(t.headers)+1)
 
 	cells[0] = lipgloss.NewStyle().Padding(0, 1).Render(" ")
 
-	for i, cell := range row.child.Values {
+	for i, cell := range row.Child.Values {
 		w := widths[i]
 		cells = append(cells, cellStyle.Width(w).Render(ansi.Truncate(cell, w, "…")))
 	}
@@ -194,7 +195,17 @@ func (t *ExpandableTable) SetHeaders(h []TableHeader) {
 func (t *ExpandableTable) SetRows(r []TableRow) {
 	t.rows = make([]*TableRow, 0, len(r))
 
+	if len(r) == 0 {
+		return
+	}
+
 	for _, row := range r {
+		_, ok := t.expanded[row.ID]
+
+		if !ok {
+			t.expanded[row.ID] = false
+		}
+
 		t.rows = append(t.rows, &row)
 	}
 
@@ -203,42 +214,23 @@ func (t *ExpandableTable) SetRows(r []TableRow) {
 
 // Toggle expands/collapses parent row.
 func (t *ExpandableTable) Toggle(i int) {
-	if t.visible[i].isChild {
+	r := t.visible[i]
+
+	if r.IsChild {
 		return
 	}
 
-	t.rows[t.visible[i].parentIdx].Expanded = !t.rows[t.visible[i].parentIdx].Expanded
+	t.expanded[r.Parent.ID] = !t.expanded[r.Parent.ID]
 	t.UpdateVisible()
 }
 
-// SelectedRow returns the selected row.
-func (t *ExpandableTable) SelectedRow() (TableRow, bool) {
+// Selected returns selected row.
+func (t *ExpandableTable) Selected() *FlattenRow {
 	if t.cursor < 0 || t.cursor >= len(t.visible) {
-		return TableRow{}, false
+		return nil
 	}
 
-	r := t.visible[t.cursor]
-
-	if r.isChild {
-		return TableRow{}, false
-	}
-
-	return *r.parent, true
-}
-
-// SelectedChildRow returns the selected child row.
-func (t *ExpandableTable) SelectedChildRow() (TableChildRow, bool) {
-	if t.cursor < 0 || t.cursor >= len(t.visible) {
-		return TableChildRow{}, false
-	}
-
-	r := t.visible[t.cursor]
-
-	if !r.isChild {
-		return TableChildRow{}, false
-	}
-
-	return r.child, true
+	return t.visible[t.cursor]
 }
 
 // SetWidth sets width of the table.
@@ -293,11 +285,11 @@ func (t *ExpandableTable) flattenRows() {
 		n += len(r.Children)
 	}
 
-	flatten := make([]flatRow, 0, n)
+	flatten := make([]FlattenRow, 0, n)
 	for i, r := range t.rows {
-		flatten = append(flatten, flatRow{parentIdx: i, parent: r, isChild: false})
+		flatten = append(flatten, FlattenRow{parentIdx: i, Parent: r, IsChild: false})
 		for _, c := range r.Children {
-			flatten = append(flatten, flatRow{parentIdx: i, parent: r, child: c, isChild: true})
+			flatten = append(flatten, FlattenRow{parentIdx: i, Parent: r, Child: c, IsChild: true})
 		}
 	}
 
@@ -307,12 +299,14 @@ func (t *ExpandableTable) flattenRows() {
 
 // UpdateVisible updates visible rows.
 func (t *ExpandableTable) UpdateVisible() {
-	t.visible = make([]*flatRow, 0, len(t.flatten))
+	t.visible = make([]*FlattenRow, 0, len(t.flatten))
 	for _, f := range t.flatten {
-		if !f.isChild || f.parent.Expanded {
+		if !f.IsChild || t.expanded[f.Parent.ID] {
 			t.visible = append(t.visible, &f)
 		}
 	}
+
+	t.cursor = clamp(t.cursor, 0, max(len(t.visible)-1, 0))
 
 	t.UpdateViewport()
 }
@@ -320,7 +314,6 @@ func (t *ExpandableTable) UpdateVisible() {
 // UpdateViewport updates range of visible rows.
 func (t *ExpandableTable) UpdateViewport() {
 	count := len(t.visible)
-	t.cursor = clamp(t.cursor, 0, count)
 
 	switch {
 	case t.cursor >= t.mid && t.cursor <= count-t.mid:
@@ -338,22 +331,6 @@ func (t *ExpandableTable) UpdateViewport() {
 	if t.end > count {
 		t.end = count
 	}
-}
-
-// InsertRow inserts row to table.
-func (t *ExpandableTable) InsertRow(row TableRow) {
-	t.rows = append(t.rows, &row)
-	t.flattenRows()
-}
-
-// InsertChildRow inserts child to row in table.
-func (t *ExpandableTable) InsertChildRow(rowID string, childRow TableChildRow) {
-	i := slices.IndexFunc(t.rows, func(row *TableRow) bool {
-		return rowID == row.ID
-	})
-
-	t.rows[i].Children = append(t.rows[i].Children, childRow)
-	t.flattenRows()
 }
 
 func clamp(v, low, high int) int {

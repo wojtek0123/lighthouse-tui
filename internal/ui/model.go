@@ -77,18 +77,16 @@ type Model struct {
 }
 
 // InitialModel creates initial state of the app.
-func InitialModel(dir string) Model {
-	reportStore := store.NewReportStore(dir)
-
+func InitialModel(sStore *store.SummaryStore, rStore *store.ReportStore) (Model, error) {
 	return Model{
-		reportListView: NewReportListView(),
-		reportView:     NewReportView(reportStore),
+		reportListView: NewReportListView(sStore, rStore),
+		reportView:     NewReportView(rStore),
 		modal:          NewURLModal(),
 		ready:          false,
-		reportsStore:   reportStore,
-		summariesStore: store.NewSummaryStore(dir),
+		reportsStore:   rStore,
+		summariesStore: sStore,
 		active:         reportList,
-	}
+	}, nil
 }
 
 // Init returns tea.Cmd to keep up to date others views.
@@ -148,7 +146,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case ErrMsg:
 		m.error = msg.err
 		return m, nil
-	case SelectReportMsg:
+	case ReportSelectedMsg:
 		return m.openReport(msg.ID)
 	case ClosedDetailsMsg:
 		m.active = reportList
@@ -215,15 +213,15 @@ func (m *Model) setWindowSize(w, h int) {
 }
 
 func (m *Model) openReport(id uuid.UUID) (tea.Model, tea.Cmd) {
-	r, err := m.reportsStore.Load(id)
-
-	if err != nil {
-		return m, ThrowError(err)
-	}
-
-	m.active = reportDetails
-
 	return m, func() tea.Msg {
+		r, err := m.reportsStore.Load(id)
+
+		if err != nil {
+			return ErrMsg{err: err}
+		}
+
+		m.active = reportDetails
+
 		return OpenReportMsg{
 			Report: *r,
 		}
@@ -239,6 +237,7 @@ func (m *Model) stopRunning() (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// TODO: parse report in  goroutine using tea.Cmd.
 func (m *Model) fetchReport(output []byte) (tea.Model, tea.Cmd) {
 	m.cmd = nil
 	r, err := report.Parse(output)

@@ -2,6 +2,7 @@
 package report
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -194,8 +195,7 @@ func RunLighthouse(ctx context.Context, url string) ([]byte, error) {
 // Parse parses lighthouse output to report struct.
 func Parse(data []byte) (*Report, error) {
 	var report Report
-
-	if err := json.Unmarshal(data, &report); err != nil {
+	if err := json.NewDecoder(bytes.NewReader(data)).Decode(&report); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal report: %w", err)
 	}
 
