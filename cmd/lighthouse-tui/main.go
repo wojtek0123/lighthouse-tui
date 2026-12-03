@@ -3,6 +3,7 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 
 	tea "charm.land/bubbletea/v2"
@@ -46,7 +47,11 @@ func run() (err error) {
 		return fmt.Errorf("create summary store: %w", err)
 	}
 
-	defer sStore.Close() //nolint:errcheck // shutdown, nothing to do on failure
+	defer func() {
+		if err := sStore.Close(); err != nil {
+			slog.Error("closing summary store", "err", err)
+		}
+	}()
 
 	rStore, err := store.NewReportStore(dir)
 
@@ -54,7 +59,11 @@ func run() (err error) {
 		return fmt.Errorf("create report store: %w", err)
 	}
 
-	defer rStore.Close() //nolint:errcheck // shutdown, nothing to do on failure
+	defer func() {
+		if err := rStore.Close(); err != nil {
+			slog.Error("closing summary store", "err", err)
+		}
+	}()
 
 	model, err := ui.InitialModel(sStore, rStore)
 

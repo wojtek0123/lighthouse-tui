@@ -74,7 +74,10 @@ func (s *ReportStore) Load(id uuid.UUID) (*report.Report, error) {
 	return &r, nil
 }
 
-// Close closes report store root.
+// Close closes the report store root.
 func (s *ReportStore) Close() error {
-	return fmt.Errorf("report store root close: %w", s.root.Close())
+	if err := s.root.Close(); err != nil {
+		return fmt.Errorf("report store root close: %w", err)
+	}
+	return nil
 }

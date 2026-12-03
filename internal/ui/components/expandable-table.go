@@ -195,6 +195,10 @@ func (t *ExpandableTable) SetHeaders(h []TableHeader) {
 func (t *ExpandableTable) SetRows(r []TableRow) {
 	t.rows = make([]*TableRow, 0, len(r))
 
+	if len(r) == 0 {
+		return
+	}
+
 	for _, row := range r {
 		_, ok := t.expanded[row.ID]
 
@@ -302,13 +306,14 @@ func (t *ExpandableTable) UpdateVisible() {
 		}
 	}
 
+	t.cursor = clamp(t.cursor, 0, max(len(t.visible)-1, 0))
+
 	t.UpdateViewport()
 }
 
 // UpdateViewport updates range of visible rows.
 func (t *ExpandableTable) UpdateViewport() {
 	count := len(t.visible)
-	t.cursor = clamp(t.cursor, 0, count)
 
 	switch {
 	case t.cursor >= t.mid && t.cursor <= count-t.mid:

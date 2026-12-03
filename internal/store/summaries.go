@@ -173,9 +173,12 @@ func (s *SummaryStore) loadByName(name string) (summary Summary, err error) {
 	return
 }
 
-// Close closes summary store root.
+// Close closes the summary store root.
 func (s *SummaryStore) Close() error {
-	return fmt.Errorf("summary store root close: %w", s.root.Close())
+	if err := s.root.Close(); err != nil {
+		return fmt.Errorf("summary store root close: %w", err)
+	}
+	return nil
 }
 
 // Path returns path from summary.
