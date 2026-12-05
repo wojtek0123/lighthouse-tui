@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
 const app = "lighthouse-tui"
@@ -13,14 +14,24 @@ const (
 	makePermission  = 0o750
 )
 
-// DefaultDir returns default app directory to store data.
+// DefaultDir returns default app directory to store data. Create one if doesn't exist.
 func DefaultDir() (string, error) {
 	home, err := os.UserHomeDir()
-
 	if err != nil {
-		return "", fmt.Errorf("failed to get home dir %w", err)
+		return "", fmt.Errorf("user home dir: %w", err)
 	}
 
+	if runtime.GOOS == "windows" {
+		base := os.Getenv("LOCALAPPDATA")
+		if base == "" {
+			base = filepath.Join(home, "AppData", "Local")
+		}
+		return filepath.Join(base, app), nil
+	}
+
+	if base := os.Getenv("XDG_DATA_HOME"); base != "" {
+		return filepath.Join(base, app), nil
+	}
 	return filepath.Join(home, ".local", "share", app), nil
 }
 
