@@ -52,6 +52,10 @@ func NewGroupedSummaries() GroupedSummaries {
 
 // NewSummaryStore creates summary store instance.
 func NewSummaryStore(dir string) (*SummaryStore, error) {
+	if err := os.MkdirAll(dir, makePermission); err != nil {
+		return nil, fmt.Errorf("create app dir: %w", err)
+	}
+
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, fmt.Errorf("open store root: %w", err)
