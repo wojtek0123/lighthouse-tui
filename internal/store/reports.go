@@ -22,6 +22,10 @@ type ReportStore struct {
 
 // NewReportStore creates report store to manage report locally.
 func NewReportStore(dir string) (*ReportStore, error) {
+	if err := os.MkdirAll(dir, makePermission); err != nil {
+		return nil, fmt.Errorf("create app dir: %w", err)
+	}
+
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, fmt.Errorf("open store root: %w", err)

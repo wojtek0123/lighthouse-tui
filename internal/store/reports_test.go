@@ -27,28 +27,23 @@ func newTestStore(t *testing.T) (*ReportStore, string) {
 }
 
 func TestNewReportStore(t *testing.T) {
-	t.Run("existing directory", func(t *testing.T) {
-		s, err := NewReportStore(t.TempDir())
+	t.Run("creating directory", func(t *testing.T) {
+		base := t.TempDir()
+		s, err := NewReportStore(base)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 		if s == nil || s.root == nil {
 			t.Fatal("expected store with non-nil root")
 		}
+		info, err := os.Stat(base)
+		if err != nil {
+			t.Fatalf("expected dir to exist: %v", err)
+		}
+		if !info.IsDir() {
+			t.Fatalf("%s exists but is not a directory", base)
+		}
 		_ = s.Close()
-	})
-
-	t.Run("missing directory", func(t *testing.T) {
-		missing := filepath.Join(t.TempDir(), "does-not-exist")
-
-		s, err := NewReportStore(missing)
-		if err == nil {
-			_ = s.Close()
-			t.Fatal("expected error for missing directory, got nil")
-		}
-		if s != nil {
-			t.Errorf("expected nil store on error, got %v", s)
-		}
 	})
 
 	t.Run("path is a file", func(t *testing.T) {
