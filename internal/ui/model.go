@@ -273,7 +273,7 @@ func (m *Model) fetchReport(output []byte) (tea.Model, tea.Cmd) {
 	}
 
 	// TODO: handle savings fail. Delete report.
-	err = m.summariesStore.Save(&summary)
+	err = m.summariesStore.Save(summary)
 
 	if err != nil {
 		return m, ThrowError(err)

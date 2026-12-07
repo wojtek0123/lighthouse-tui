@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/wojtek0123/lighthouse-tui/internal/report"
@@ -48,7 +49,7 @@ func TestNewReportStore(t *testing.T) {
 
 	t.Run("path is a file", func(t *testing.T) {
 		file := filepath.Join(t.TempDir(), "file.txt")
-		if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		if err := os.WriteFile(file, []byte("x"), writePermission); err != nil {
 			t.Fatal(err)
 		}
 
@@ -183,9 +184,11 @@ func TestReportStore_Load(t *testing.T) {
 		s, _ := newTestStore(t)
 		id := uuid.New()
 
-		// TODO: populate with real fields from report.Report so the
-		// round trip actually verifies something.
-		want := report.Report{}
+		want := report.Report{
+			FinalURL:          "https://example.com",
+			FetchTime:         time.Now().String(),
+			LighthouseVersion: "0.13.1",
+		}
 
 		data, err := json.Marshal(want)
 		if err != nil {

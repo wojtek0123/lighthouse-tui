@@ -65,7 +65,7 @@ func NewSummaryStore(dir string) (*SummaryStore, error) {
 }
 
 // Save writes file with summary.json suffix on local disk.
-func (s *SummaryStore) Save(summary *Summary) error {
+func (s *SummaryStore) Save(summary Summary) error {
 	data, err := json.Marshal(summary)
 
 	if err != nil {
@@ -84,7 +84,7 @@ func (s *SummaryStore) List() (Summaries, error) {
 	entries, err := os.ReadDir(s.root.Name())
 
 	if err != nil {
-		return nil, fmt.Errorf("failed to read summary files at application directory %w", err)
+		return nil, fmt.Errorf("read root dir: %w", err)
 	}
 
 	if len(entries) == 0 {
