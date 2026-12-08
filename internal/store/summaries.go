@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"os"
 	"slices"
@@ -128,23 +129,13 @@ func (s *SummaryStore) Restore(id uuid.UUID) error {
 	return nil
 }
 
-// HardDelete permanently delets report and summary files.
+// HardDelete permanently deletes the tmp file.
+// Files that do not exist are ignored.
 func (s *SummaryStore) HardDelete(id uuid.UUID) error {
-	files := []string{
-		id.String() + reportTmpFileSuffix,
-		id.String() + summaryTmpFileSuffix,
-	}
+	name := id.String() + summaryTmpFileSuffix
 
-	errs := make([]error, 0, len(files))
-
-	for _, f := range files {
-		if err := s.root.Remove(f); err != nil {
-			errs = append(errs, fmt.Errorf("deleting %s from trash: %w", f, err))
-		}
-	}
-
-	if len(errs) != 0 {
-		return errors.Join(errs...)
+	if err := s.root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("deleting %s: %w", name, err)
 	}
 
 	return nil

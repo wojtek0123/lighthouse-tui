@@ -3,6 +3,8 @@ package store
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,7 +28,31 @@ func newTestSummaryStore(t *testing.T) (*SummaryStore, string) {
 	return s, dir
 }
 
-func TestSummariesTest(t *testing.T) {
+func writeTestFile(t *testing.T, path string) {
+	t.Helper()
+
+	if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
+		t.Fatalf("write %s: %v", path, err)
+	}
+}
+
+func assertExists(t *testing.T, path string) {
+	t.Helper()
+
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("expected %s to exist: %v", path, err)
+	}
+}
+
+func assertNotExists(t *testing.T, path string) {
+	t.Helper()
+
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("expected %s to not exist, got: %v", path, err)
+	}
+}
+
+func TestSummaryTest(t *testing.T) {
 	t.Run("creating directory", func(t *testing.T) {
 		base := t.TempDir()
 		s, err := NewSummaryStore(base)
@@ -60,7 +86,7 @@ func TestSummariesTest(t *testing.T) {
 	})
 }
 
-func TestSummariesTest_Save(t *testing.T) {
+func TestSummaryTest_Save(t *testing.T) {
 	t.Run("writes file", func(t *testing.T) {
 		s, dir := newTestSummaryStore(t)
 
@@ -194,7 +220,7 @@ func TestSummariesTest_Save(t *testing.T) {
 	})
 }
 
-func TestSummariesList(t *testing.T) {
+func TestSummaryStore_list(t *testing.T) {
 	t.Run("no saved summaries", func(t *testing.T) {
 		store, _ := newTestSummaryStore(t)
 
@@ -262,7 +288,7 @@ func TestSummariesList(t *testing.T) {
 	})
 }
 
-func TestSummariesLoad(t *testing.T) {
+func TestSummaryStore_load(t *testing.T) {
 	t.Run("loads file", func(t *testing.T) {
 		store, _ := newTestSummaryStore(t)
 		id := uuid.NewV7()
@@ -425,6 +451,132 @@ func TestSummaryStore_loadByName(t *testing.T) {
 					t.Errorf("mismatch (-want +got):\n%s", diff)
 				}
 			})
+		}
+	})
+}
+
+func TestSummaryStore_softDelete(t *testing.T) {
+	t.Run("deletes summary", func(t *testing.T) {
+		store, dir := newTestSummaryStore(t)
+		id := uuid.NewV7()
+		data := []byte(`{test:"OK"}`)
+
+		if err := os.WriteFile(filepath.Join(dir, id.String()+summaryFileSuffix), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := store.SoftDelete(id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, id.String()+summaryTmpFileSuffix)); err != nil {
+			t.Fatal(err)
+		}
+
+		got, err := os.ReadFile(filepath.Join(dir, id.String()+summaryTmpFileSuffix))
+		if err != nil {
+			t.Fatalf("tmp file missing: %v", err)
+		}
+		if string(got) != string(data) {
+			t.Errorf("tmp content = %q, want %q", got, data)
+		}
+	})
+
+	t.Run("missing summary", func(t *testing.T) {
+		store, dir := newTestSummaryStore(t)
+
+		if entries, _ := os.ReadDir(filepath.Join(dir)); len(entries) != 0 {
+			t.Fatalf("expected to have empty directory")
+		}
+
+		if err := store.SoftDelete(uuid.NewV7()); err == nil {
+			t.Errorf("expected to not get an error when summary doesn't exist")
+		}
+	})
+}
+
+func TestSummaryStore_restore(t *testing.T) {
+	t.Run("restores summary", func(t *testing.T) {
+		store, dir := newTestSummaryStore(t)
+		id := uuid.NewV7()
+
+		if err := os.WriteFile(filepath.Join(dir, id.String()+summaryTmpFileSuffix), []byte{}, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Restore(id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, id.String()+summaryTmpFileSuffix)); os.IsExist(err) {
+			t.Error("summary has not been restored")
+		}
+		if _, err := os.Stat(filepath.Join(dir, id.String()+summaryFileSuffix)); os.IsNotExist(err) {
+			t.Errorf("failed to restore summary")
+		}
+
+		if err := store.Restore(id); err == nil {
+			t.Errorf("expected error for second restore call, got nil ")
+		}
+	})
+
+	t.Run("returns error when file does not exist", func(t *testing.T) {
+		store, dir := newTestSummaryStore(t)
+		id := uuid.NewV7()
+
+		if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+			t.Errorf("expected to have empty directory but got %d entries", len(entries))
+		}
+		if err := store.Restore(id); err == nil {
+			t.Errorf("expected to got an error but don't")
+		}
+	})
+
+	t.Run("leaves other summaries untouched", func(t *testing.T) {
+		store, dir := newTestSummaryStore(t)
+		id1 := uuid.NewV7()
+		id2 := uuid.NewV7()
+
+		if err := os.WriteFile(filepath.Join(dir, id1.String()+summaryTmpFileSuffix), []byte{}, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, id2.String()+summaryTmpFileSuffix), []byte{}, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Restore(id1); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, id2.String()+summaryTmpFileSuffix)); os.IsNotExist(err) {
+			t.Errorf("expected not restored summary to be untouched")
+		}
+	})
+}
+
+func TestSummaryStore_hardDelete(t *testing.T) {
+	t.Run("removes onlyTarget tmp file", func(t *testing.T) {
+		s, dir := newTestSummaryStore(t)
+		id, otherID := uuid.New(), uuid.New()
+
+		tmp := filepath.Join(dir, id.String()+summaryTmpFileSuffix)
+		summary := filepath.Join(dir, id.String()+summaryFileSuffix)
+		otherTmp := filepath.Join(dir, otherID.String()+summaryTmpFileSuffix)
+
+		writeTestFile(t, tmp)
+		writeTestFile(t, summary)
+		writeTestFile(t, otherTmp)
+
+		if err := s.HardDelete(id); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		assertNotExists(t, tmp)
+		assertExists(t, summary)
+		assertExists(t, otherTmp)
+	})
+
+	t.Run("return nil for tmp file which doesn't exist", func(t *testing.T) {
+		store, _ := newTestSummaryStore(t)
+		id := uuid.NewV7()
+
+		if err := store.HardDelete(id); err != nil {
+			t.Fatalf("unexpected error: %v", err)
 		}
 	})
 }
