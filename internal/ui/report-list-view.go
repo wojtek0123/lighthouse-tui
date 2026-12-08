@@ -142,7 +142,7 @@ func (v ReportListView) deleteHostname(hostname string, ids []uuid.UUID) tea.Cmd
 			if ok {
 				deleted = append(deleted, id)
 			}
-			errs = append(errs, err) // Join ignores nil errors
+			errs = append(errs, err)
 		}
 
 		return HostnameDeletedMsg{
@@ -188,7 +188,7 @@ func (v *ReportListView) updateTableRows() {
 	v.expandableTable.SetRows(rows)
 }
 
-func (v *ReportListView) deleteReport(hostname string, id uuid.UUID) tea.Cmd {
+func (v *ReportListView) deleteReportCmd(hostname string, id uuid.UUID) tea.Cmd {
 	return func() tea.Msg {
 		if err := v.summaryStore.SoftDelete(id); err != nil {
 			return ThrowError(err)
@@ -304,7 +304,7 @@ func (v ReportListView) deleteRow() (ReportListView, tea.Cmd) {
 			return v, ThrowError(fmt.Errorf("row child id parsing: %w", err))
 		}
 
-		return v, v.deleteReport(row.Parent.ID, id)
+		return v, v.deleteReportCmd(row.Parent.ID, id)
 	}
 
 	hostname := row.Parent.ID
