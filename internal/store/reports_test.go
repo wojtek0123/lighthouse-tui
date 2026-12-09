@@ -12,7 +12,7 @@ import (
 	"github.com/wojtek0123/lighthouse-tui/internal/report"
 )
 
-func newTestStore(t *testing.T) (*ReportStore, string) {
+func newTestReportStore(t *testing.T) (*ReportStore, string) {
 	t.Helper()
 
 	dir := t.TempDir()
@@ -62,7 +62,7 @@ func TestNewReportStore(t *testing.T) {
 
 func TestReportStore_Save(t *testing.T) {
 	t.Run("writes file with expected name and content", func(t *testing.T) {
-		s, dir := newTestStore(t)
+		s, dir := newTestReportStore(t)
 		id := uuid.New()
 		data := []byte(`{"hello":"world"}`)
 
@@ -81,7 +81,7 @@ func TestReportStore_Save(t *testing.T) {
 	})
 
 	t.Run("overwrites existing report", func(t *testing.T) {
-		s, dir := newTestStore(t)
+		s, dir := newTestReportStore(t)
 		id := uuid.New()
 
 		if err := s.Save(id, []byte("first-version-longer")); err != nil {
@@ -102,7 +102,7 @@ func TestReportStore_Save(t *testing.T) {
 	})
 
 	t.Run("empty data", func(t *testing.T) {
-		s, dir := newTestStore(t)
+		s, dir := newTestReportStore(t)
 		id := uuid.New()
 
 		if err := s.Save(id, nil); err != nil {
@@ -119,7 +119,7 @@ func TestReportStore_Save(t *testing.T) {
 	})
 
 	t.Run("error after close", func(t *testing.T) {
-		s, _ := newTestStore(t)
+		s, _ := newTestReportStore(t)
 		if err := s.Close(); err != nil {
 			t.Fatal(err)
 		}
@@ -132,7 +132,7 @@ func TestReportStore_Save(t *testing.T) {
 
 func TestReportStore_SoftDelete(t *testing.T) {
 	t.Run("renames report to tmp suffix", func(t *testing.T) {
-		s, dir := newTestStore(t)
+		s, dir := newTestReportStore(t)
 		id := uuid.New()
 		data := []byte(`{"a":1}`)
 
@@ -158,7 +158,7 @@ func TestReportStore_SoftDelete(t *testing.T) {
 	})
 
 	t.Run("missing report returns error", func(t *testing.T) {
-		s, _ := newTestStore(t)
+		s, _ := newTestReportStore(t)
 
 		if err := s.SoftDelete(uuid.New()); err == nil {
 			t.Fatal("expected error for non-existent report, got nil")
@@ -166,7 +166,7 @@ func TestReportStore_SoftDelete(t *testing.T) {
 	})
 
 	t.Run("deleted report can no longer be loaded", func(t *testing.T) {
-		s, _ := newTestStore(t)
+		s, _ := newTestReportStore(t)
 		id := uuid.New()
 
 		if err := s.Save(id, []byte(`{}`)); err != nil {
@@ -184,7 +184,7 @@ func TestReportStore_SoftDelete(t *testing.T) {
 
 func TestReportStore_Load(t *testing.T) {
 	t.Run("round trip", func(t *testing.T) {
-		s, _ := newTestStore(t)
+		s, _ := newTestReportStore(t)
 		id := uuid.New()
 
 		want := report.Report{
@@ -214,7 +214,7 @@ func TestReportStore_Load(t *testing.T) {
 	})
 
 	t.Run("missing report", func(t *testing.T) {
-		s, _ := newTestStore(t)
+		s, _ := newTestReportStore(t)
 
 		got, err := s.Load(uuid.New())
 		if err == nil {
@@ -229,7 +229,7 @@ func TestReportStore_Load(t *testing.T) {
 	})
 
 	t.Run("invalid json", func(t *testing.T) {
-		s, _ := newTestStore(t)
+		s, _ := newTestReportStore(t)
 		id := uuid.New()
 
 		if err := s.Save(id, []byte(`{not valid json`)); err != nil {
@@ -246,7 +246,7 @@ func TestReportStore_Load(t *testing.T) {
 	})
 
 	t.Run("empty file", func(t *testing.T) {
-		s, _ := newTestStore(t)
+		s, _ := newTestReportStore(t)
 		id := uuid.New()
 
 		if err := s.Save(id, nil); err != nil {
