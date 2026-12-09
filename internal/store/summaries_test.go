@@ -16,10 +16,6 @@ import (
 
 const exampleURL = "https://example.com"
 
-// ---------------------------------------------------------------------------
-// helpers
-// ---------------------------------------------------------------------------
-
 func newTestSummaryStore(t *testing.T) (*SummaryStore, string) {
 	t.Helper()
 
@@ -108,10 +104,6 @@ func assertSummaryEqual(t *testing.T, want, got Summary) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// tests
-// ---------------------------------------------------------------------------
-
 func TestNewSummaryStore(t *testing.T) {
 	t.Run("creating directory", func(t *testing.T) {
 		base := t.TempDir()
@@ -166,7 +158,7 @@ func TestSummaryStore_Save(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			path := summaryPath(dir, tt.in.ID) // zero ID for the empty struct
+			path := summaryPath(dir, tt.in.ID)
 			assertExists(t, path)
 			assertSummaryEqual(t, tt.in, readSummaryFile(t, path))
 		})
@@ -225,7 +217,6 @@ func TestSummaryStore_List(t *testing.T) {
 			}
 		}
 
-		// files that must be ignored
 		for _, name := range []string{
 			uuid.NewV7().String() + summaryTmpFileSuffix,
 			uuid.NewV7().String() + ".json",
@@ -235,7 +226,6 @@ func TestSummaryStore_List(t *testing.T) {
 			writeFile(t, filepath.Join(dir, name), nil)
 		}
 
-		// directories that must be ignored
 		for _, name := range []string{"summary", "report"} {
 			if err := os.Mkdir(filepath.Join(dir, name), 0o700); err != nil {
 				t.Fatalf("make dir: %v", err)
@@ -322,7 +312,6 @@ func TestSummaryStore_loadByName(t *testing.T) {
 	t.Run("invalid file names", func(t *testing.T) {
 		s, dir := newTestSummaryStore(t)
 
-		// fixtures
 		if err := os.Mkdir(filepath.Join(dir, "adir"), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -333,7 +322,7 @@ func TestSummaryStore_loadByName(t *testing.T) {
 		writeFile(t, outside, []byte(`{}`))
 
 		if err := os.Symlink(outside, filepath.Join(dir, "escape.json")); err != nil {
-			t.Logf("symlink unsupported: %v", err) // skip that case on Windows
+			t.Logf("symlink unsupported: %v", err)
 		}
 
 		tests := []struct {
