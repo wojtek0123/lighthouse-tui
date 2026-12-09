@@ -134,7 +134,7 @@ func (v ReportListView) deleteHostname(hostname string, ids []uuid.UUID) tea.Cmd
 	ids = slices.Clone(ids)
 
 	return func() tea.Msg {
-		var errs []error
+		errs := make([]error, 0, len(ids))
 		deleted := make([]uuid.UUID, 0, len(ids))
 
 		for _, id := range ids {

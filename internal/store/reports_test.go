@@ -70,6 +70,7 @@ func TestReportStore_Save(t *testing.T) {
 			t.Fatalf("Save() error = %v", err)
 		}
 
+		//nolint:gosec
 		got, err := os.ReadFile(filepath.Join(dir, id.String()+reportFileSuffix))
 		if err != nil {
 			t.Fatalf("reading saved file: %v", err)
@@ -90,6 +91,7 @@ func TestReportStore_Save(t *testing.T) {
 			t.Fatalf("Save() overwrite error = %v", err)
 		}
 
+		//nolint:gosec
 		got, err := os.ReadFile(filepath.Join(dir, id.String()+reportFileSuffix))
 		if err != nil {
 			t.Fatal(err)
@@ -145,6 +147,7 @@ func TestReportStore_SoftDelete(t *testing.T) {
 			t.Errorf("original file should be gone, stat err = %v", err)
 		}
 
+		//nolint:gosec
 		got, err := os.ReadFile(filepath.Join(dir, id.String()+reportTmpFileSuffix))
 		if err != nil {
 			t.Fatalf("tmp file missing: %v", err)

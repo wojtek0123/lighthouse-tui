@@ -7,9 +7,11 @@ import (
 	"testing"
 )
 
+const windowsOS = "windows"
+
 func homeEnvVar() string {
 	switch runtime.GOOS {
-	case "windows":
+	case windowsOS:
 		return "USERPROFILE"
 	case "plan9":
 		return "home"
@@ -29,7 +31,7 @@ func TestDefaultDir(t *testing.T) {
 		}
 
 		want := filepath.Join(home, ".local", "share", app)
-		if runtime.GOOS == "windows" {
+		if runtime.GOOS == windowsOS {
 			want = filepath.Join(home, "AppData", "Local")
 		}
 
@@ -52,7 +54,7 @@ func TestDefaultDir(t *testing.T) {
 	})
 
 	t.Run("set XDG_DATA_HOME env", func(t *testing.T) {
-		if runtime.GOOS == "windows" {
+		if runtime.GOOS == windowsOS {
 			t.Skip("you have wrong os")
 		}
 		home := t.TempDir()
@@ -70,7 +72,7 @@ func TestDefaultDir(t *testing.T) {
 	})
 
 	t.Run("no XDG_DATA_HOME env", func(t *testing.T) {
-		if runtime.GOOS == "windows" {
+		if runtime.GOOS == windowsOS {
 			t.Skip("you have wrong os")
 		}
 		home, err := os.UserHomeDir()
@@ -93,7 +95,7 @@ func TestDefaultDir(t *testing.T) {
 	})
 
 	t.Run("windows LOCALAPPDATA env", func(t *testing.T) {
-		if runtime.GOOS != "windows" {
+		if runtime.GOOS != windowsOS {
 			t.Skip("only windows test, you have wrong os")
 		}
 		home := t.TempDir()
@@ -111,7 +113,7 @@ func TestDefaultDir(t *testing.T) {
 	})
 
 	t.Run("windows NO LOCALAPPDATA env", func(t *testing.T) {
-		if runtime.GOOS != "windows" {
+		if runtime.GOOS != windowsOS {
 			t.Skip("only windows test, you have wrong os")
 		}
 		t.Setenv("LOCALAPPDATA", "")

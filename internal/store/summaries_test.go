@@ -15,6 +15,8 @@ import (
 	"github.com/google/go-cmp/cmp"
 )
 
+const exampleURL = "https://example.com"
+
 func newTestSummaryStore(t *testing.T) (*SummaryStore, string) {
 	dir := t.TempDir()
 
@@ -93,7 +95,7 @@ func TestSummaryTest_Save(t *testing.T) {
 		id := uuid.NewV7()
 		want := Summary{
 			ID:        id,
-			URL:       "https://example.com",
+			URL:       exampleURL,
 			CreatedAt: time.Now().UTC().Local(),
 			Scores: Score{
 				Performance:     100,
@@ -110,6 +112,7 @@ func TestSummaryTest_Save(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, id.String()+summaryFileSuffix)); err != nil {
 			t.Errorf("not found saved summary, stat err = %v", err)
 		}
+		//nolint:gosec
 		data, err := os.ReadFile(filepath.Join(dir, id.String()+summaryFileSuffix))
 
 		if err != nil {
@@ -138,6 +141,8 @@ func TestSummaryTest_Save(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, "00000000-0000-0000-0000-000000000000"+summaryFileSuffix)); err != nil {
 			t.Errorf("not found saved summary, stat err = %v", err)
 		}
+
+		//nolint:gosec
 		data, err := os.ReadFile(filepath.Join(dir, "00000000-0000-0000-0000-000000000000"+summaryFileSuffix))
 
 		if err != nil {
@@ -158,7 +163,7 @@ func TestSummaryTest_Save(t *testing.T) {
 	t.Run("overwrite summary", func(t *testing.T) {
 		s, dir := newTestSummaryStore(t)
 		id := uuid.NewV7()
-		initURL := "https://example.com"
+		initURL := exampleURL
 		want := Summary{
 			ID:        id,
 			URL:       initURL,
@@ -186,6 +191,7 @@ func TestSummaryTest_Save(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, id.String()+summaryFileSuffix)); err != nil {
 			t.Errorf("not found saved summary, stat err = %v", err)
 		}
+		//nolint:gosec
 		data, err := os.ReadFile(filepath.Join(dir, id.String()+summaryFileSuffix))
 
 		if err != nil {
@@ -206,7 +212,7 @@ func TestSummaryTest_Save(t *testing.T) {
 	t.Run("missing some summary fields", func(t *testing.T) {
 		store, dir := newTestSummaryStore(t)
 		id := uuid.NewV7()
-		initURL := "https://example.com"
+		initURL := exampleURL
 		want := Summary{
 			ID:  id,
 			URL: initURL,
@@ -240,7 +246,7 @@ func TestSummaryStore_list(t *testing.T) {
 
 		summary := Summary{
 			ID:        uuid.NewV7(),
-			URL:       "https://example.com",
+			URL:       exampleURL,
 			CreatedAt: time.Now().UTC().Local(),
 			Scores: Score{
 				Performance:     100,
@@ -250,13 +256,14 @@ func TestSummaryStore_list(t *testing.T) {
 				AgenticBrowsing: 100,
 			},
 		}
-		store.Save(summary)
-		summary.ID = uuid.NewV7()
-		store.Save(summary)
-		summary.ID = uuid.NewV7()
-		store.Save(summary)
-		summary.ID = uuid.NewV7()
-		store.Save(summary)
+
+		for i := 0; i < 4; i++ {
+			summary.ID = uuid.NewV7()
+
+			if err := store.Save(summary); err != nil {
+				t.Fatal(err)
+			}
+		}
 
 		wrongs := []string{
 			uuid.NewV7().String() + summaryTmpFileSuffix,
@@ -294,7 +301,7 @@ func TestSummaryStore_load(t *testing.T) {
 		id := uuid.NewV7()
 		want := Summary{
 			ID:        id,
-			URL:       "https://example.com",
+			URL:       exampleURL,
 			CreatedAt: time.Now().UTC().Local(),
 			Scores: Score{
 				Performance:     100,
@@ -327,7 +334,8 @@ func TestSummaryStore_load(t *testing.T) {
 
 		got, err := store.Load(id)
 
-		if _, err := os.ReadFile(filepath.Join(filepath.Join(dir, id.String()+summaryFileSuffix))); os.IsExist(err) {
+		//nolint:gosec
+		if _, err := os.ReadFile(filepath.Join(dir, id.String()+summaryFileSuffix)); os.IsExist(err) {
 			t.Fatalf("expected to not found summary")
 		}
 		if err == nil {
@@ -405,9 +413,9 @@ func TestSummaryStore_load(t *testing.T) {
 }
 
 func TestSummaryStore_loadByName(t *testing.T) {
-	t.Run("loads file", func(t *testing.T) {
-
-	})
+	// t.Run("loads file", func(t *testing.T) {
+	//
+	// })
 
 	t.Run("invalid file names", func(t *testing.T) {
 		s, dir := newTestSummaryStore(t)
@@ -472,6 +480,7 @@ func TestSummaryStore_softDelete(t *testing.T) {
 			t.Fatal(err)
 		}
 
+		//nolint:gosec
 		got, err := os.ReadFile(filepath.Join(dir, id.String()+summaryTmpFileSuffix))
 		if err != nil {
 			t.Fatalf("tmp file missing: %v", err)
@@ -484,7 +493,7 @@ func TestSummaryStore_softDelete(t *testing.T) {
 	t.Run("missing summary", func(t *testing.T) {
 		store, dir := newTestSummaryStore(t)
 
-		if entries, _ := os.ReadDir(filepath.Join(dir)); len(entries) != 0 {
+		if entries, _ := os.ReadDir(dir); len(entries) != 0 {
 			t.Fatalf("expected to have empty directory")
 		}
 
