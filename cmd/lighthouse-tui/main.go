@@ -35,12 +35,6 @@ func run() (err error) {
 		return fmt.Errorf("failed to get default dir %w", err)
 	}
 
-	err = store.CreateDir(dir)
-
-	if err != nil {
-		return fmt.Errorf("failed to create app default directory %w", err)
-	}
-
 	sStore, err := store.NewSummaryStore(dir)
 
 	if err != nil {

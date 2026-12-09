@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"os"
 	"slices"
@@ -52,6 +53,10 @@ func NewGroupedSummaries() GroupedSummaries {
 
 // NewSummaryStore creates summary store instance.
 func NewSummaryStore(dir string) (*SummaryStore, error) {
+	if err := os.MkdirAll(dir, makePermission); err != nil {
+		return nil, fmt.Errorf("create app dir: %w", err)
+	}
+
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, fmt.Errorf("open store root: %w", err)
@@ -61,7 +66,7 @@ func NewSummaryStore(dir string) (*SummaryStore, error) {
 }
 
 // Save writes file with summary.json suffix on local disk.
-func (s *SummaryStore) Save(summary *Summary) error {
+func (s *SummaryStore) Save(summary Summary) error {
 	data, err := json.Marshal(summary)
 
 	if err != nil {
@@ -80,7 +85,7 @@ func (s *SummaryStore) List() (Summaries, error) {
 	entries, err := os.ReadDir(s.root.Name())
 
 	if err != nil {
-		return nil, fmt.Errorf("failed to read summary files at application directory %w", err)
+		return nil, fmt.Errorf("read root dir: %w", err)
 	}
 
 	if len(entries) == 0 {
@@ -124,23 +129,13 @@ func (s *SummaryStore) Restore(id uuid.UUID) error {
 	return nil
 }
 
-// HardDelete permanently delets report and summary files.
+// HardDelete permanently deletes the tmp file.
+// Files that do not exist are ignored.
 func (s *SummaryStore) HardDelete(id uuid.UUID) error {
-	files := []string{
-		id.String() + reportTmpFileSuffix,
-		id.String() + summaryTmpFileSuffix,
-	}
+	name := id.String() + summaryTmpFileSuffix
 
-	errs := make([]error, 0, len(files))
-
-	for _, f := range files {
-		if err := s.root.Remove(f); err != nil {
-			errs = append(errs, fmt.Errorf("deleting %s from trash: %w", f, err))
-		}
-	}
-
-	if len(errs) != 0 {
-		return errors.Join(errs...)
+	if err := s.root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("deleting %s: %w", name, err)
 	}
 
 	return nil

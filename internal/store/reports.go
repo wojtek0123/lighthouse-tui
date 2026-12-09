@@ -3,7 +3,9 @@ package store
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"uuid"
 
@@ -22,6 +24,10 @@ type ReportStore struct {
 
 // NewReportStore creates report store to manage report locally.
 func NewReportStore(dir string) (*ReportStore, error) {
+	if err := os.MkdirAll(dir, makePermission); err != nil {
+		return nil, fmt.Errorf("create app dir: %w", err)
+	}
+
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, fmt.Errorf("open store root: %w", err)
@@ -45,6 +51,18 @@ func (s *ReportStore) Save(id uuid.UUID, data []byte) error {
 func (s *ReportStore) SoftDelete(id uuid.UUID) error {
 	if err := s.root.Rename(id.String()+reportFileSuffix, id.String()+reportTmpFileSuffix); err != nil {
 		return fmt.Errorf("error moving report summary: %w", err)
+	}
+
+	return nil
+}
+
+// HardDelete permanently deletes the tmp file.
+// Files that do not exist are ignored.
+func (s *ReportStore) HardDelete(id uuid.UUID) error {
+	name := id.String() + reportTmpFileSuffix
+
+	if err := s.root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("deleting %s: %w", name, err)
 	}
 
 	return nil

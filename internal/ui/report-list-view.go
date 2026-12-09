@@ -110,39 +110,46 @@ func (v *ReportListView) insertSummary(s store.Summary) {
 	v.updateTableRows()
 }
 
+// deleteReport reports whether the report was removed. It can return true
+// with a non-nil error if only the tmp file cleanup failed.
+func (v ReportListView) deleteReport(id uuid.UUID) (bool, error) {
+	if err := v.summaryStore.SoftDelete(id); err != nil {
+		return false, fmt.Errorf("delete summary %s: %w", id, err)
+	}
+
+	if err := v.reportStore.SoftDelete(id); err != nil {
+		return false, errors.Join(
+			fmt.Errorf("delete report %s: %w", id, err),
+			v.summaryStore.Restore(id),
+		)
+	}
+
+	return true, errors.Join(
+		v.summaryStore.HardDelete(id),
+		v.reportStore.HardDelete(id),
+	)
+}
+
 func (v ReportListView) deleteHostname(hostname string, ids []uuid.UUID) tea.Cmd {
+	ids = slices.Clone(ids)
+
 	return func() tea.Msg {
-		errs := []error{}
-		deleted := []uuid.UUID{}
+		errs := make([]error, 0, len(ids))
+		deleted := make([]uuid.UUID, 0, len(ids))
 
 		for _, id := range ids {
-			if err := v.summaryStore.SoftDelete(id); err != nil {
-				errs = append(errs, err)
-				continue
+			ok, err := v.deleteReport(id)
+			if ok {
+				deleted = append(deleted, id)
 			}
-
-			if err := v.reportStore.SoftDelete(id); err != nil {
-				if rerr := v.summaryStore.Restore(id); rerr != nil {
-					err = errors.Join(err, rerr)
-				}
-
-				errs = append(errs, err)
-				continue
-			}
-
-			if err := v.summaryStore.HardDelete(id); err != nil {
-				errs = append(errs, err)
-				continue
-			}
-
-			deleted = append(deleted, id)
+			errs = append(errs, err)
 		}
 
 		return HostnameDeletedMsg{
 			Hostname:     hostname,
 			IDs:          deleted,
 			Err:          errors.Join(errs...),
-			IsAllDeleted: len(ids) == len(deleted),
+			IsAllDeleted: len(deleted) == len(ids),
 		}
 	}
 }
@@ -181,7 +188,7 @@ func (v *ReportListView) updateTableRows() {
 	v.expandableTable.SetRows(rows)
 }
 
-func (v *ReportListView) deleteReport(hostname string, id uuid.UUID) tea.Cmd {
+func (v *ReportListView) deleteReportCmd(hostname string, id uuid.UUID) tea.Cmd {
 	return func() tea.Msg {
 		if err := v.summaryStore.SoftDelete(id); err != nil {
 			return ThrowError(err)
@@ -264,7 +271,7 @@ func (v *ReportListView) SetFocus(f bool) {
 func (v ReportListView) selectReport() (ReportListView, tea.Cmd) {
 	row := v.expandableTable.Selected()
 
-	if row != nil {
+	if row == nil {
 		return v, nil
 	}
 
@@ -297,7 +304,7 @@ func (v ReportListView) deleteRow() (ReportListView, tea.Cmd) {
 			return v, ThrowError(fmt.Errorf("row child id parsing: %w", err))
 		}
 
-		return v, v.deleteReport(row.Parent.ID, id)
+		return v, v.deleteReportCmd(row.Parent.ID, id)
 	}
 
 	hostname := row.Parent.ID
