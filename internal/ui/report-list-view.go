@@ -271,7 +271,7 @@ func (v *ReportListView) SetFocus(f bool) {
 func (v ReportListView) selectReport() (ReportListView, tea.Cmd) {
 	row := v.expandableTable.Selected()
 
-	if row != nil {
+	if row == nil {
 		return v, nil
 	}
 
