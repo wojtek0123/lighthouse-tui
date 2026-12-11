@@ -6,8 +6,10 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
+	"os"
 	"os/exec"
 	"slices"
 	"syscall"
@@ -159,34 +161,43 @@ var CategoryOrder = map[CategoryID]int{
 	AgenticBrowsingCategoryID: 4,
 }
 
-// RunLighthouse starts lighthouse command in headless mode to get report for specific website.
-func RunLighthouse(ctx context.Context, url string) ([]byte, error) {
-	cmd := exec.CommandContext(
-		ctx,
-		"npx",
-		"lighthouse",
-		url,
+// RunLighthouse starts lighthouse command in headless mode to get report for specific website. Running more than one can have influence on report scores.
+func RunLighthouse(ctx context.Context, target string) ([]byte, error) {
+
+	// #nosec G204
+	cmd := exec.CommandContext(ctx, "lighthouse", target,
 		"--quiet",
 		"--output=json",
 		"--chrome-flags=--headless=new",
-	) // #nosec G204
-
-	// Put npx, node, and chrome into one process group
-	// If process are not grouped the context cancel is canceled only one process
+	)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 
-	// When ctx is canceled, kill the whole process group
+	// Ask nicely first, so Lighthouse can close Chrome
 	cmd.Cancel = func() error {
-		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGINT)
+		if errors.Is(err, syscall.ESRCH) {
+			return os.ErrProcessDone
+		}
+		return err
 	}
-
-	// Prevent I/O pipe hanging
-	cmd.WaitDelay = 1 * time.Second
+	cmd.WaitDelay = 5 * time.Second
 
 	output, err := cmd.Output()
 
+	// Kill anything left in the group after cancellation
+	if ctx.Err() != nil && cmd.Process != nil {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
+
 	if err != nil {
-		return nil, fmt.Errorf("failed to get lighthouse report for %s: %w", url, err)
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			err = fmt.Errorf("%w: %s", err, bytes.TrimSpace(exitErr.Stderr))
+		}
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			err = errors.Join(ctxErr, err)
+		}
+		return nil, fmt.Errorf("lighthouse report for %s: %w", target, err)
 	}
 
 	return output, nil
