@@ -173,9 +173,11 @@ func RunLighthouse(ctx context.Context, target string) ([]byte, error) {
 	)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 
-	// Ask nicely first, so Lighthouse can close Chrome
 	cmd.Cancel = func() error {
 		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGINT)
+		if err == nil {
+			return nil
+		}
 		if errors.Is(err, syscall.ESRCH) {
 			return os.ErrProcessDone
 		}
