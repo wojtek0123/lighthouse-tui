@@ -143,6 +143,8 @@ func (a Audit) ScorePriority() int {
 	}
 
 	switch {
+	case *a.Score < 0 || *a.Score > GoodThreshold:
+		return 0
 	case *a.Score >= NeedImprovementThreshold:
 		return 2
 	case *a.Score >= PoorThreshold:
@@ -163,7 +165,6 @@ var CategoryOrder = map[CategoryID]int{
 
 // RunLighthouse starts lighthouse command in headless mode to get report for specific website. Running more than one can have influence on report scores.
 func RunLighthouse(ctx context.Context, target string) ([]byte, error) {
-
 	// #nosec G204
 	cmd := exec.CommandContext(ctx, "lighthouse", target,
 		"--quiet",
@@ -178,7 +179,7 @@ func RunLighthouse(ctx context.Context, target string) ([]byte, error) {
 		if errors.Is(err, syscall.ESRCH) {
 			return os.ErrProcessDone
 		}
-		return err
+		return fmt.Errorf("lighthouse cancel: %w", err)
 	}
 	cmd.WaitDelay = 5 * time.Second
 
