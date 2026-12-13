@@ -17,13 +17,6 @@ import (
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/components"
 )
 
-var (
-	missingIndicatorStyle = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack)
-	goodIndicatorStyle    = lipgloss.NewStyle().Foreground(lipgloss.Green)
-	averageIndicatorStyle = lipgloss.NewStyle().Foreground(lipgloss.Yellow)
-	poorIndicatorStyle    = lipgloss.NewStyle().Foreground(lipgloss.Red)
-)
-
 const progressMaxWidth = 75
 
 type progressMetric struct {
