@@ -58,18 +58,22 @@ type ReportView struct {
 
 // NewReportView creates result view.
 func NewReportView(reportStore *store.ReportStore) *ReportView {
-	tabs := components.NewTabs()
-	table := table.New(
+	t := table.New(
 		table.WithFocused(true),
 	)
-	header := NewReportHeader()
+	s := table.DefaultStyles()
+	s.Selected = s.Selected.
+		Foreground(lipgloss.Color("240")).
+		Background(lipgloss.Black).
+		Bold(false)
+	t.SetStyles(s)
 
 	return &ReportView{
-		tabs:        tabs,
-		table:       table,
+		tabs:        components.NewTabs(),
+		table:       t,
 		focused:     false,
 		report:      nil,
-		header:      header,
+		header:      NewReportHeader(),
 		showHeader:  true,
 		reportStore: reportStore,
 	}
@@ -265,18 +269,22 @@ func buildColumns(activeTab, width int) []table.Column {
 	return columns
 }
 
+func fg(code, s string) string {
+	return "\x1b[" + code + "m" + s + "\x1b[39m"
+}
+
 func scoreIndicator(s *float64) string {
 	if s == nil {
-		return missingIndicatorStyle.Render("○")
+		return fg("90", "○") // bright black
 	}
 
 	switch {
 	case *s >= report.NeedImprovementThreshold:
-		return goodIndicatorStyle.Render("●")
+		return fg("32", "●") // green
 	case *s >= report.PoorThreshold:
-		return averageIndicatorStyle.Render("■")
+		return fg("33", "■") // yellow
 	default:
-		return poorIndicatorStyle.Render("▲")
+		return fg("31", "▲") // red
 	}
 }
 
