@@ -2,10 +2,8 @@ package ui
 
 import (
 	"cmp"
-	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
 	"charm.land/bubbles/v2/progress"
@@ -31,12 +29,15 @@ type ClosedDetailsMsg struct{}
 type ReportView struct {
 	focused bool
 
-	categories []report.Category
+	categories    []report.Category
+	groupedAudits map[report.CategoryID][]report.Audit
 
-	err            error
-	report         *report.Report
-	metrics        []progressMetric
-	overviewScores []progressMetric
+	err              error
+	report           *report.Report
+	audits           []*report.Audit // audits showed in table
+	metrics          []progressMetric
+	overviewScores   []progressMetric
+	auditDetailsPane *AuditDetailsPane
 
 	reportStore *store.ReportStore
 
@@ -62,13 +63,14 @@ func NewReportView(reportStore *store.ReportStore) *ReportView {
 	t.SetStyles(s)
 
 	return &ReportView{
-		tabs:        components.NewTabs(),
-		table:       t,
-		focused:     false,
-		report:      nil,
-		header:      NewReportHeader(),
-		showHeader:  true,
-		reportStore: reportStore,
+		tabs:             components.NewTabs(),
+		table:            t,
+		focused:          false,
+		report:           nil,
+		header:           NewReportHeader(),
+		showHeader:       true,
+		reportStore:      reportStore,
+		auditDetailsPane: NewAuditDetailsPane(),
 	}
 }
 
@@ -92,21 +94,53 @@ func (v ReportView) Update(msg tea.Msg) (ReportView, tea.Cmd) {
 		case "[":
 			v.tabs.Previous()
 
-			return v, v.buildAudits()
+			v.updateVisibleAudits()
+
+			return v, nil
 		case "]":
 			v.tabs.Next()
 
-			return v, v.buildAudits()
+			v.updateVisibleAudits()
+
+			return v, nil
+		case "enter":
+			// r := v.table.Cursor()
+
+			// v.auditDetailsPane.re
+
+			// .(report.AuditDetailsTable)
+
+			a, ok := v.SelectedAudit()
+
+			if !ok {
+				return v, nil
+			}
+
+			v.auditDetailsPane.renderDetails(a.Details, v.width)
+
+			return v, nil
+
+			// audit, ok := v.report.Audits["is-on-https"].Details.(type)
+			// log.Printf("type %s")
+
+			// renderDetails(, v.width)
+
+			// log.Printf("row %v", r)
 		}
 	case OpenReportMsg:
 		categories := slices.Collect(maps.Values(msg.Report.Categories))
 
 		v.setCategories(categories)
+		v.groupedAudits = groupAuditsByCategory(categories, msg.Report.Audits)
+
 		v.report = &msg.Report
 		v.header.Init(msg.Report, categories)
 		v.showHeader = true
 
-		return v, v.buildAudits()
+		v.updateVisibleAudits()
+
+		// return v, v.buildAudits()
+		return v, nil
 	}
 
 	v.table, cmd = v.table.Update(msg)
@@ -151,7 +185,7 @@ func (v ReportView) View() string {
 		)
 	}
 
-	parts := []string{v.tabs.View()}
+	parts := []string{v.tabs.View(), v.auditDetailsPane.table.View()}
 
 	if v.showHeader {
 		metadata := v.header.View()
@@ -179,67 +213,85 @@ func (v *ReportView) updateTableHeight() {
 	v.table.SetHeight(max(v.height-lipgloss.Height(v.tabs.View())-headerHeight-metricsHeight, 1))
 }
 
-func (v *ReportView) buildAudits() tea.Cmd {
-	v.table.SetRows([]table.Row{})
-	v.metrics = make([]progressMetric, 0)
-	v.overviewScores = make([]progressMetric, 0)
+func groupAuditsByCategory(categories []report.Category, audits map[string]report.Audit) map[report.CategoryID][]report.Audit {
+	groupedAudits := map[report.CategoryID][]report.Audit{}
 
-	if v.report == nil {
-		return nil
+	for _, c := range categories {
+		for _, ref := range c.AuditRefs {
+			if ref.Group == "hidden" || ref.Group == "" {
+				continue
+			}
+
+			audit, ok := audits[ref.ID]
+
+			if !ok {
+				continue
+			}
+
+			groupedAudits[c.ID] = append(groupedAudits[c.ID], audit)
+		}
+
+		slices.SortFunc(groupedAudits[c.ID], func(a, b report.Audit) int {
+			if a.Score == nil || b.Score == nil {
+				return 0
+			}
+
+			return cmp.Compare(*a.Score, *b.Score)
+		})
 	}
 
+	return groupedAudits
+}
+
+func (v *ReportView) updateVisibleAudits() {
 	category := v.categories[v.tabs.Index()]
-	rows := []table.Row{}
+	audits := v.groupedAudits[category.ID]
+	rows := make([]table.Row, 0, len(audits))
+	tableAudits := make([]*report.Audit, 0, len(audits))
+	cols := buildColumns(category.ID, v.width)
+	metrics := []progressMetric{}
 
-	for _, ref := range category.AuditRefs {
-		if ref.Group == "metrics" {
-			metric, ok := v.report.Audits[ref.ID]
+	v.table.SetRows([]table.Row{})
 
-			if !ok {
-				return ThrowError(fmt.Errorf("expected Audit %T", metric))
-			}
+	for _, a := range audits {
+		idx := slices.IndexFunc(category.AuditRefs, func(ref report.AuditRefs) bool {
+			return a.ID == ref.ID
+		})
+		group := category.AuditRefs[idx].Group
 
-			v.metrics = append(v.metrics, progressMetric{label: metric.Title, score: *metric.Score})
-		} else if ref.Group != "hidden" && ref.Group != "" {
-			audit, ok := v.report.Audits[ref.ID]
-
-			if !ok {
-				return ThrowError(fmt.Errorf("expected Audit but got %T", audit))
-			}
-
-			indicator := scoreIndicator(audit.Score)
-			priority := strconv.Itoa(audit.ScorePriority())
-
-			row := table.Row{
-				priority,
-				indicator,
-				ref.Group,
-				audit.Title,
-			}
-
-			if v.IsActiveTab(report.PerformanceCategoryID) || v.IsActiveTab(report.AgenticBrowsingCategoryID) {
-				row = table.Row{priority, indicator, audit.DisplayValue, ref.Group, audit.Title}
-			}
-
-			rows = append(rows, row)
+		if group == "metrics" {
+			metrics = append(metrics, progressMetric{label: a.Title, score: *a.Score})
+		} else {
+			tableAudits = append(tableAudits, &a)
+			rows = append(rows, v.buildRow(group, a))
 		}
 	}
 
-	slices.SortFunc(rows, func(i, j table.Row) int {
-		return cmp.Compare(i[0], j[0])
-	})
-
-	for i := range rows {
-		if len(rows[i]) > 0 {
-			rows[i] = rows[i][1:]
-		}
-	}
-
-	v.table.SetColumns(buildColumns(v.tabs.Active(), v.width))
+	v.metrics = metrics
+	v.audits = tableAudits
+	v.table.SetColumns(cols)
 	v.table.SetRows(rows)
 	v.table.SetCursor(0)
+}
 
-	return nil
+func (v ReportView) buildRow(group string, a report.Audit) table.Row {
+	indicator := scoreIndicator(a.Score)
+
+	if v.IsActiveTab(report.PerformanceCategoryID) || v.IsActiveTab(report.AgenticBrowsingCategoryID) {
+		return table.Row{indicator, a.DisplayValue, group, a.Title}
+	}
+
+	return table.Row{indicator, group, a.Title}
+}
+
+func (v ReportView) SelectedAudit() (*report.Audit, bool) {
+	i := v.table.Cursor()
+
+	if i < 0 || i >= len(v.audits) || v.audits[i] == nil {
+		return nil, false
+	}
+
+	return v.audits[i], true
 }
 
 // IsActiveTab checks if provided category is active.
@@ -247,19 +299,21 @@ func (v ReportView) IsActiveTab(c report.CategoryID) bool {
 	return v.tabs.Active() == report.CategoryOrder[c]
 }
 
-func buildColumns(activeTab, width int) []table.Column {
-	columns := []table.Column{
+func buildColumns(activeTab report.CategoryID, width int) []table.Column {
+	if activeTab == report.PerformanceCategoryID || activeTab == report.AgenticBrowsingCategoryID {
+		return []table.Column{
+			{Title: "", Width: 1},
+			{Title: "Savings", Width: 26},
+			{Title: "Category", Width: 30},
+			{Title: "Name", Width: width - 67},
+		}
+	}
+
+	return []table.Column{
 		{Title: "", Width: 1},
 		{Title: "Category", Width: 30},
 		{Title: "Name", Width: width - 39},
 	}
-
-	if activeTab == report.CategoryOrder[report.PerformanceCategoryID] || activeTab == report.CategoryOrder[report.AgenticBrowsingCategoryID] {
-		columns = slices.Insert(columns, 1, table.Column{Title: "Savings", Width: 26})
-		columns[3].Width = width - 67
-	}
-
-	return columns
 }
 
 func fg(code, s string) string {
