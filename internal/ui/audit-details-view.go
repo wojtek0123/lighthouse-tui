@@ -9,11 +9,12 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/wojtek0123/lighthouse-tui/internal/report"
 	"github.com/wojtek0123/lighthouse-tui/internal/report/details"
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/components"
 )
 
-// const viewType int
+type AuditDetailsClosedMsg struct{}
 
 const (
 	TableView int = iota
@@ -21,10 +22,11 @@ const (
 	StringView
 )
 
-type AuditDetailsPane struct {
-	details  *details.Details
-	focus    bool
+type AuditDetailsView struct {
+	audit    *report.Audit
 	viewType int
+
+	fullscreen bool
 
 	table           table.Model
 	viewport        viewport.Model
@@ -34,7 +36,7 @@ type AuditDetailsPane struct {
 	width, height int
 }
 
-func NewAuditDetailsPane() *AuditDetailsPane {
+func NewAuditDetailsPane() *AuditDetailsView {
 	s := table.DefaultStyles()
 	s.Selected = s.Selected.
 		Foreground(lipgloss.Color("240")).
@@ -52,16 +54,32 @@ func NewAuditDetailsPane() *AuditDetailsPane {
 		return fmt.Sprintf("%4d │ ", info.Index+1)
 	}
 
-	return &AuditDetailsPane{
+	return &AuditDetailsView{
 		expandableTable: components.NewExpandableTable(),
-		table:           table.New(table.WithHeight(10), table.WithWidth(100), table.WithStyles(s)),
+		table:           table.New(table.WithHeight(10), table.WithWidth(100), table.WithFocused(true), table.WithStyles(s)),
 		viewport:        vp,
+		fullscreen:      false,
 	}
 }
 
-func (p *AuditDetailsPane) Update(msg tea.Msg) (*AuditDetailsPane, tea.Cmd) {
+func (p *AuditDetailsView) Update(msg tea.Msg) (*AuditDetailsView, tea.Cmd) {
 	var cmd tea.Cmd
 	var cmds []tea.Cmd
+
+	switch msg := msg.(type) {
+	case tea.KeyPressMsg:
+		switch msg.String() {
+		case "f":
+			p.fullscreen = !p.fullscreen
+			return p, nil
+		case "esc":
+			p.fullscreen = false
+
+			return p, func() tea.Msg {
+				return AuditDetailsClosedMsg{}
+			}
+		}
+	}
 
 	p.table, cmd = p.table.Update(msg)
 	cmds = append(cmds, cmd)
@@ -71,8 +89,8 @@ func (p *AuditDetailsPane) Update(msg tea.Msg) (*AuditDetailsPane, tea.Cmd) {
 	return p, tea.Batch(cmds...)
 }
 
-func (p AuditDetailsPane) View(width int) string {
-	if p.details == nil {
+func (p AuditDetailsView) View() string {
+	if p.audit == nil {
 		return "Not selected any details"
 	}
 
@@ -90,19 +108,24 @@ func (p AuditDetailsPane) View(width int) string {
 	}
 }
 
-func (p *AuditDetailsPane) SelectDetails(d details.Details) {
-	p.details = &d
-
-	p.renderDetails(d)
+func (v AuditDetailsView) HasAudit() bool {
+	return v.audit != nil
 }
 
-func (p AuditDetailsPane) SelectedDetails() details.Details {
-	return *p.details
+func (v AuditDetailsView) Fullscreen() bool {
+	return v.fullscreen
 }
 
-func (p *AuditDetailsPane) SetFocus(f bool) {
-	p.focus = f
+func (v *AuditDetailsView) SetFullscreen(f bool) {
+	v.fullscreen = f
+}
 
+func (p *AuditDetailsView) SelectAudit(a *report.Audit) {
+	p.audit = a
+	p.renderDetails(a.Details)
+}
+
+func (p *AuditDetailsView) SetFocus(f bool) {
 	if p.viewType == TableView {
 		p.table.Focus()
 	} else {
@@ -110,7 +133,7 @@ func (p *AuditDetailsPane) SetFocus(f bool) {
 	}
 }
 
-func (p *AuditDetailsPane) SetSize(w, h int) {
+func (p *AuditDetailsView) SetSize(w, h int) {
 	p.SetWidth(w)
 
 	p.height = h
@@ -119,18 +142,18 @@ func (p *AuditDetailsPane) SetSize(w, h int) {
 
 }
 
-func (p *AuditDetailsPane) SetWidth(w int) {
+func (p *AuditDetailsView) SetWidth(w int) {
 	p.width = w
 
 	p.viewport.SetWidth(w)
 	p.table.SetWidth(w)
 
-	if p.details != nil {
-		p.renderDetails(*p.details)
+	if p.audit != nil {
+		p.renderDetails(p.audit.Details)
 	}
 }
 
-func (p *AuditDetailsPane) renderDetails(dd details.Details) {
+func (p *AuditDetailsView) renderDetails(dd details.Details) {
 	switch d := dd.(type) {
 	case nil:
 		p.text = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack).Render("No details to display")
@@ -144,7 +167,7 @@ func (p *AuditDetailsPane) renderDetails(dd details.Details) {
 	}
 }
 
-func (p *AuditDetailsPane) renderTable(t *details.Table) {
+func (p *AuditDetailsView) renderTable(t *details.Table) {
 	if t == nil {
 		return
 	}
@@ -187,7 +210,7 @@ func (p *AuditDetailsPane) renderTable(t *details.Table) {
 	p.table.SetRows(rows)
 }
 
-func (p *AuditDetailsPane) renderUnknownType(d details.Details) {
+func (p *AuditDetailsView) renderUnknownType(d details.Details) {
 	output, err := json.MarshalIndent(d, "", "    ")
 	if err != nil {
 		p.viewport.SetContent(fmt.Sprintf("Not supported details type %v", d))

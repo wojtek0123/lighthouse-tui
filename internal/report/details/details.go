@@ -614,13 +614,18 @@ func (d DebugData) MarshalJSON() ([]byte, error) {
 		m[k] = v
 	}
 	m["type"] = "debugdata"
-	return json.Marshal(m)
+	data, err := json.Marshal(m)
+
+	if err != nil {
+		return nil, fmt.Errorf("marshal debug data: %w", err)
+	}
+	return data, nil
 }
 
 func (d *DebugData) UnmarshalJSON(b []byte) error {
 	var m map[string]any
 	if err := json.Unmarshal(b, &m); err != nil {
-		return err
+		return fmt.Errorf("unmarshal debug data: %w", err)
 	}
 	delete(m, "type")
 	d.Fields = m

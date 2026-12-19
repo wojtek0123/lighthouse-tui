@@ -157,10 +157,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		*m.modal, cmd = m.modal.Update(msg)
 		cmds = append(cmds, cmd)
 	} else {
-		*m.reportListView, cmd = m.reportListView.Update(msg)
+		m.reportListView, cmd = m.reportListView.Update(msg)
 		cmds = append(cmds, cmd)
 
-		*m.reportView, cmd = m.reportView.Update(msg)
+		m.reportView, cmd = m.reportView.Update(msg)
 		cmds = append(cmds, cmd)
 	}
 
