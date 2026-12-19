@@ -14,6 +14,8 @@ import (
 	"slices"
 	"syscall"
 	"time"
+
+	"github.com/wojtek0123/lighthouse-tui/internal/report/details"
 )
 
 // CategoryID represents core web vitals category ID in lighthouse report.
@@ -79,6 +81,7 @@ type Report struct {
 
 // Audit represents lighthouse audit details.
 type Audit struct {
+	ID               string           `json:"id"`
 	NumericValue     float64          `json:"numericValue"`
 	DisplayValue     string           `json:"displayValue"`
 	Title            string           `json:"title"`
@@ -86,6 +89,30 @@ type Audit struct {
 	Unit             string           `json:"numericUnit"`
 	Score            *float64         `json:"score"`
 	ScoreDisplayMode ScoreDisplayMode `json:"scoreDisplayMode"`
+	Details          details.Details  `json:"details,omitempty"`
+}
+
+func (a *Audit) UnmarshalJSON(b []byte) error {
+	type plain Audit // drops methods, avoids infinite recursion
+
+	aux := struct {
+		*plain
+		Details json.RawMessage `json:"details"` // shadows plain.Details
+	}{plain: (*plain)(a)}
+
+	if err := json.Unmarshal(b, &aux); err != nil {
+		return err
+	}
+
+	a.Details = nil
+	if len(aux.Details) > 0 && !bytes.Equal(aux.Details, []byte("null")) {
+		d, err := details.UnmarshalDetails(aux.Details)
+		if err != nil {
+			return fmt.Errorf("audit %q: %w", a.ID, err)
+		}
+		a.Details = d
+	}
+	return nil
 }
 
 // Category represents specific category structure.
