@@ -1,37 +1,146 @@
 package ui
 
 import (
+	"encoding/json"
 	"fmt"
-	"log"
 	"strconv"
 
 	"charm.land/bubbles/v2/table"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/wojtek0123/lighthouse-tui/internal/report/details"
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/components"
 )
 
+// const viewType int
+
+const (
+	TableView int = iota
+	ViewportView
+	StringView
+)
+
 type AuditDetailsPane struct {
+	details  *details.Details
+	focus    bool
+	viewType int
+
 	table           table.Model
+	viewport        viewport.Model
 	expandableTable *components.ExpandableTable
+	text            string
+
+	width, height int
 }
 
-// type Details string
-
 func NewAuditDetailsPane() *AuditDetailsPane {
+	s := table.DefaultStyles()
+	s.Selected = s.Selected.
+		Foreground(lipgloss.Color("240")).
+		Background(lipgloss.Black).
+		Bold(false)
+
+	vp := viewport.New()
+	vp.LeftGutterFunc = func(info viewport.GutterContext) string {
+		if info.Soft {
+			return "     │ "
+		}
+		if info.Index >= info.TotalLines {
+			return "   ~ │ "
+		}
+		return fmt.Sprintf("%4d │ ", info.Index+1)
+	}
+
 	return &AuditDetailsPane{
 		expandableTable: components.NewExpandableTable(),
-		table:           table.New(table.WithHeight(10), table.WithFocused(true), table.WithWidth(100)),
+		table:           table.New(table.WithHeight(10), table.WithWidth(100), table.WithStyles(s)),
+		viewport:        vp,
 	}
 }
 
-func (p *AuditDetailsPane) renderDetails(dd details.Details, width int) {
+func (p *AuditDetailsPane) Update(msg tea.Msg) (*AuditDetailsPane, tea.Cmd) {
+	var cmd tea.Cmd
+	var cmds []tea.Cmd
+
+	p.table, cmd = p.table.Update(msg)
+	cmds = append(cmds, cmd)
+	p.viewport, cmd = p.viewport.Update(msg)
+	cmds = append(cmds, cmd)
+
+	return p, tea.Batch(cmds...)
+}
+
+func (p AuditDetailsPane) View(width int) string {
+	if p.details == nil {
+		return "Not selected any details"
+	}
+
+	switch p.viewType {
+	case TableView:
+		if len(p.table.Rows()) == 0 {
+			return lipgloss.PlaceHorizontal(p.width, lipgloss.Center, lipgloss.NewStyle().PaddingTop(2).Foreground(lipgloss.BrightBlack).Render("No items to show"))
+		}
+
+		return p.table.View()
+	case ViewportView:
+		return p.viewport.View()
+	default:
+		return p.text
+	}
+}
+
+func (p *AuditDetailsPane) SelectDetails(d details.Details) {
+	p.details = &d
+
+	p.renderDetails(d)
+}
+
+func (p AuditDetailsPane) SelectedDetails() details.Details {
+	return *p.details
+}
+
+func (p *AuditDetailsPane) SetFocus(f bool) {
+	p.focus = f
+
+	if p.viewType == TableView {
+		p.table.Focus()
+	} else {
+		p.table.Blur()
+	}
+}
+
+func (p *AuditDetailsPane) SetSize(w, h int) {
+	p.SetWidth(w)
+
+	p.height = h
+	p.viewport.SetHeight(h)
+	p.table.SetHeight(h)
+
+}
+
+func (p *AuditDetailsPane) SetWidth(w int) {
+	p.width = w
+
+	p.viewport.SetWidth(w)
+	p.table.SetWidth(w)
+
+	if p.details != nil {
+		p.renderDetails(*p.details)
+	}
+}
+
+func (p *AuditDetailsPane) renderDetails(dd details.Details) {
 	switch d := dd.(type) {
 	case nil:
-		log.Print(d)
+		p.text = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack).Render("No details to display")
+		p.viewType = StringView
 	case *details.Table:
 		p.renderTable(d)
-		// log.Printf("table type %v", dd)
-		// return renderTable(d)
+		p.viewType = TableView
+	default:
+		p.renderUnknownType(d)
+		p.viewType = ViewportView
 	}
 }
 
@@ -39,24 +148,27 @@ func (p *AuditDetailsPane) renderTable(t *details.Table) {
 	if t == nil {
 		return
 	}
+	p.table.SetRows(nil)
+	p.table.SetColumns(nil)
 
-	// rows := []table.Row{}
+	if len(t.Items) == 0 {
+		return
+	}
+
 	headers := make([]table.Column, 0, len(t.Headings))
 
-	p.table.SetRows(nil)
 	rows := []table.Row{}
 
-	// cells := [][]string{}
-
 	cells := make([][]string, len(t.Items))
+
 	for i := range cells {
 		cells[i] = make([]string, len(t.Headings))
 	}
 
+	colWidth := p.width / len(t.Headings)
+
 	for i, h := range t.Headings {
-		headers = append(headers, table.Column{Title: h.Label, Width: 10})
-		// col := make([]string, len(t.Items))
-		// cells = append(cells, []string{})
+		headers = append(headers, table.Column{Title: h.Label, Width: colWidth})
 
 		for j, item := range t.Items {
 			if h.Key == nil {
@@ -65,23 +177,25 @@ func (p *AuditDetailsPane) renderTable(t *details.Table) {
 
 			cells[j][i] = formatCell(item.Values[*h.Key], h.ValueType)
 		}
-
-		// rows = append(rows, row)
 	}
 
 	for i := 0; i < len(cells); i++ {
 		rows = append(rows, cells[i])
 	}
 
-	// for i, col := range cols {
-	//
-	// }
-
-	// log.Printf("headers %v", headers)
-	log.Printf("rows %v", rows)
-
 	p.table.SetColumns(headers)
 	p.table.SetRows(rows)
+}
+
+func (p *AuditDetailsPane) renderUnknownType(d details.Details) {
+	output, err := json.MarshalIndent(d, "", "    ")
+	if err != nil {
+		p.viewport.SetContent(fmt.Sprintf("Not supported details type %v", d))
+		return
+	}
+
+	p.viewport.SetContent(string(output))
+	// footer := fmt.Sprintf("%3.f%% • ↑/↓ scroll • q quit", p.viewport.ScrollPercent()*100)
 }
 
 func formatCell(v details.ItemValue, vt details.ItemValueType) string {
@@ -118,46 +232,3 @@ func formatCell(v details.ItemValue, vt details.ItemValueType) string {
 		return fmt.Sprintf("%v", c)
 	}
 }
-
-// Item value is based on heading key.
-// func renderTable(headings []report.AuditDetailsTableHeading, items []report.AuditDetailsTableItem, width int) string {
-// 	// rows, cols
-// 	cells := [][]string{}
-// 	// rows := make([]components.TableRow, 0, len(items))
-//
-// 	for i, h := range headings {
-// 		// columns = append(columns, components.TableHeader{Title: h.Label, Width: 30})
-// 		cells[0][i] = h.Label
-//
-// 		cells = append(cells)
-//
-// 		for j, r := range items {
-// 			if h.ValueType == report.UrlItemValueType {
-// 				// r.(report.AuditDetailsItemV)
-//
-// 				item, ok := r[h.Key]
-//
-// 				if !ok {
-//
-// 				}
-//
-// 				v, ok := item.(report.UrlValue)
-//
-// 				if !ok {
-//
-// 				}
-//
-// 				cells[j][i] = v.Value
-// 			}
-//
-// 		}
-//
-// 		// rows = append(rows, components.TableRow{
-// 		// 	ID: ,
-// 		// })
-// 	}
-//
-// 	log.Printf("cells %v", cells)
-//
-// 	return ""
-// }

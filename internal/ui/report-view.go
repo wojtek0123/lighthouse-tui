@@ -38,16 +38,19 @@ type ReportView struct {
 	metrics          []progressMetric
 	overviewScores   []progressMetric
 	auditDetailsPane *AuditDetailsPane
+	// selectedDetails  *details.Details
 
 	reportStore *store.ReportStore
 
+	fullscreen bool
 	showHeader bool
 	header     *ReportHeader
 	tabs       *components.Tab
 	table      table.Model
 
-	width  int
-	height int
+	leftColumnWidth, rightColumnWidth int
+	width                             int
+	height                            int
 }
 
 // NewReportView creates result view.
@@ -89,6 +92,20 @@ func (v ReportView) Update(msg tea.Msg) (ReportView, tea.Cmd) {
 			v.showHeader = !v.showHeader
 			v.updateTableHeight()
 			return v, nil
+		case "f":
+			v.fullscreen = !v.fullscreen
+
+			v.auditDetailsPane.SetFocus(v.fullscreen)
+
+			if v.fullscreen {
+				v.auditDetailsPane.SetWidth(v.width)
+				v.table.Blur()
+			} else {
+				v.auditDetailsPane.SetWidth(v.rightColumnWidth)
+				v.table.Focus()
+			}
+
+			return v, nil
 		case "esc":
 			return v, func() tea.Msg { return ClosedDetailsMsg{} }
 		case "[":
@@ -103,29 +120,6 @@ func (v ReportView) Update(msg tea.Msg) (ReportView, tea.Cmd) {
 			v.updateVisibleAudits()
 
 			return v, nil
-		case "enter":
-			// r := v.table.Cursor()
-
-			// v.auditDetailsPane.re
-
-			// .(report.AuditDetailsTable)
-
-			a, ok := v.SelectedAudit()
-
-			if !ok {
-				return v, nil
-			}
-
-			v.auditDetailsPane.renderDetails(a.Details, v.width)
-
-			return v, nil
-
-			// audit, ok := v.report.Audits["is-on-https"].Details.(type)
-			// log.Printf("type %s")
-
-			// renderDetails(, v.width)
-
-			// log.Printf("row %v", r)
 		}
 	case OpenReportMsg:
 		categories := slices.Collect(maps.Values(msg.Report.Categories))
@@ -139,13 +133,30 @@ func (v ReportView) Update(msg tea.Msg) (ReportView, tea.Cmd) {
 
 		v.updateVisibleAudits()
 
-		// return v, v.buildAudits()
 		return v, nil
 	}
 
+	var cmds []tea.Cmd
+
+	c := v.table.Cursor()
 	v.table, cmd = v.table.Update(msg)
 
-	return v, cmd
+	cmds = append(cmds, cmd)
+
+	if c != v.table.Cursor() {
+		a, ok := v.SelectedAudit()
+
+		if !ok {
+			v.auditDetailsPane.SelectDetails(nil)
+		} else {
+			v.auditDetailsPane.SelectDetails(a.Details)
+		}
+	}
+
+	v.auditDetailsPane, cmd = v.auditDetailsPane.Update(msg)
+	cmds = append(cmds, cmd)
+
+	return v, tea.Batch(cmds...)
 }
 
 func (v *ReportView) setCategories(categories []report.Category) {
@@ -185,26 +196,35 @@ func (v ReportView) View() string {
 		)
 	}
 
-	parts := []string{v.tabs.View(), v.auditDetailsPane.table.View()}
+	if v.fullscreen {
+		return v.auditDetailsPane.View(v.width)
+	}
+
+	parts := []string{v.tabs.View()}
 
 	if v.showHeader {
 		metadata := v.header.View()
 		parts = append([]string{metadata}, parts...)
 	}
-	if metrics := renderProgressMetrics(v.metrics, min(v.width, 30)); metrics != "" {
+	if metrics := renderProgressMetrics(v.metrics, min(v.leftColumnWidth, 30)); metrics != "" {
 		parts = append(parts, metrics)
 	}
-	if overviewScore := renderProgressMetrics(v.overviewScores, min(v.width, 31)); overviewScore != "" {
+	if overviewScore := renderProgressMetrics(v.overviewScores, min(v.leftColumnWidth, 31)); overviewScore != "" {
 		parts = append(parts, overviewScore)
 	}
 	parts = append(parts, v.table.View())
 
-	return lipgloss.JoinVertical(lipgloss.Top, parts...)
+	audits := lipgloss.JoinVertical(lipgloss.Top, parts...)
+
+	if v.width > 120 {
+		return lipgloss.JoinHorizontal(lipgloss.Left, audits, v.auditDetailsPane.View(v.rightColumnWidth))
+	}
+	return audits
 }
 
 func (v *ReportView) updateTableHeight() {
 	headerHeight := 0
-	metricsHeight := lipgloss.Height(renderProgressMetrics(v.metrics, min(v.width, 30)))
+	metricsHeight := lipgloss.Height(renderProgressMetrics(v.metrics, min(v.leftColumnWidth, 30)))
 
 	if v.showHeader {
 		headerHeight = lipgloss.Height(v.header.View())
@@ -248,7 +268,7 @@ func (v *ReportView) updateVisibleAudits() {
 	audits := v.groupedAudits[category.ID]
 	rows := make([]table.Row, 0, len(audits))
 	tableAudits := make([]*report.Audit, 0, len(audits))
-	cols := buildColumns(category.ID, v.width)
+	cols := buildColumns(category.ID, v.leftColumnWidth)
 	metrics := []progressMetric{}
 
 	v.table.SetRows([]table.Row{})
@@ -404,6 +424,18 @@ func (v *ReportView) SetFocus(f bool) {
 func (v *ReportView) SetSize(w, h int) {
 	v.width = w
 	v.height = h
+
+	if w > 120 {
+		leftColumn := w - (w / 3)
+		rightColumn := w - leftColumn
+		v.leftColumnWidth = leftColumn
+		v.rightColumnWidth = rightColumn
+
+		v.table.SetWidth(leftColumn)
+		v.auditDetailsPane.SetSize(rightColumn, h)
+	} else {
+		v.auditDetailsPane.SetSize(w, h)
+	}
+
 	v.updateTableHeight()
-	v.table.SetWidth(w)
 }
