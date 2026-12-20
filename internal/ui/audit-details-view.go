@@ -1,0 +1,260 @@
+package ui
+
+import (
+	"encoding/json"
+	"fmt"
+	"strconv"
+
+	"charm.land/bubbles/v2/table"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	"github.com/wojtek0123/lighthouse-tui/internal/report"
+	"github.com/wojtek0123/lighthouse-tui/internal/report/details"
+	"github.com/wojtek0123/lighthouse-tui/internal/ui/components"
+)
+
+// AuditDetailsClosedMsg is a Bubble Tea message dispatched when audit details has closed.
+type AuditDetailsClosedMsg struct{}
+
+const (
+	tableView int = iota
+	viewportView
+	stringView
+)
+
+// AuditDetailsView represents audit details state.
+type AuditDetailsView struct {
+	audit    *report.Audit
+	viewType int
+
+	fullscreen bool
+
+	table           table.Model
+	viewport        viewport.Model
+	expandableTable *components.ExpandableTable
+	text            string
+
+	width, height int
+}
+
+// NewAuditDetailsView creates new instance of audit details view.
+func NewAuditDetailsView() *AuditDetailsView {
+	s := table.DefaultStyles()
+	s.Selected = s.Selected.
+		Foreground(lipgloss.Color("240")).
+		Background(lipgloss.Black).
+		Bold(false)
+
+	vp := viewport.New()
+	vp.LeftGutterFunc = func(info viewport.GutterContext) string {
+		if info.Soft {
+			return "     │ "
+		}
+		if info.Index >= info.TotalLines {
+			return "   ~ │ "
+		}
+		return fmt.Sprintf("%4d │ ", info.Index+1)
+	}
+
+	return &AuditDetailsView{
+		expandableTable: components.NewExpandableTable(),
+		table:           table.New(table.WithHeight(10), table.WithWidth(100), table.WithFocused(true), table.WithStyles(s)),
+		viewport:        vp,
+		fullscreen:      false,
+	}
+}
+
+// Update updates audit details view state.
+func (v *AuditDetailsView) Update(msg tea.Msg) (*AuditDetailsView, tea.Cmd) {
+	var cmd tea.Cmd
+	cmds := make([]tea.Cmd, 0, 2)
+
+	//nolint:gocritic
+	switch msg := msg.(type) {
+	case tea.KeyPressMsg:
+		switch msg.String() {
+		case "f":
+			v.fullscreen = !v.fullscreen
+			return v, nil
+		case escKey:
+			v.fullscreen = false
+
+			return v, func() tea.Msg {
+				return AuditDetailsClosedMsg{}
+			}
+		}
+	}
+
+	v.table, cmd = v.table.Update(msg)
+	cmds = append(cmds, cmd)
+	v.viewport, cmd = v.viewport.Update(msg)
+	cmds = append(cmds, cmd)
+
+	return v, tea.Batch(cmds...)
+}
+
+// View renders audit details layout.
+func (v AuditDetailsView) View() string {
+	if v.audit == nil {
+		return "Not selected any details"
+	}
+
+	switch v.viewType {
+	case tableView:
+		if len(v.table.Rows()) == 0 {
+			return lipgloss.PlaceHorizontal(v.width, lipgloss.Center, lipgloss.NewStyle().PaddingTop(2).Foreground(lipgloss.BrightBlack).Render("No items to show"))
+		}
+
+		return v.table.View()
+	case viewportView:
+		return v.viewport.View()
+	default:
+		return v.text
+	}
+}
+
+// HasAudit returns whether audit is assigned.
+func (v AuditDetailsView) HasAudit() bool {
+	return v.audit != nil
+}
+
+// Fullscreen returns fullscreen field value.
+func (v AuditDetailsView) Fullscreen() bool {
+	return v.fullscreen
+}
+
+// SetFullscreen sets fullscreen.
+func (v *AuditDetailsView) SetFullscreen(f bool) {
+	v.fullscreen = f
+}
+
+// SelectAudit selects report audit and render audit details.
+func (v *AuditDetailsView) SelectAudit(a *report.Audit) {
+	v.audit = a
+	v.renderDetails(a.Details)
+}
+
+// SetSize sets audit details view width and height.
+func (v *AuditDetailsView) SetSize(w, h int) {
+	v.SetWidth(w)
+
+	v.height = h
+	v.viewport.SetHeight(h)
+	v.table.SetHeight(h)
+}
+
+// SetWidth sets audit details view width.
+func (v *AuditDetailsView) SetWidth(w int) {
+	v.width = w
+
+	v.viewport.SetWidth(w)
+	v.table.SetWidth(w)
+
+	if v.audit != nil {
+		v.renderDetails(v.audit.Details)
+	}
+}
+
+func (v *AuditDetailsView) renderDetails(dd details.Details) {
+	switch d := dd.(type) {
+	case nil:
+		v.text = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack).Render("No details to display")
+		v.viewType = stringView
+	case *details.Table:
+		v.renderTable(d)
+		v.viewType = tableView
+	default:
+		v.renderUnknownType(d)
+		v.viewType = viewportView
+	}
+}
+
+func (v *AuditDetailsView) renderTable(t *details.Table) {
+	if t == nil {
+		return
+	}
+	v.table.SetRows(nil)
+	v.table.SetColumns(nil)
+
+	if len(t.Items) == 0 {
+		return
+	}
+
+	headers := make([]table.Column, 0, len(t.Headings))
+
+	rows := []table.Row{}
+
+	cells := make([][]string, len(t.Items))
+
+	for i := range cells {
+		cells[i] = make([]string, len(t.Headings))
+	}
+
+	colWidth := v.width / len(t.Headings)
+
+	for i, h := range t.Headings {
+		headers = append(headers, table.Column{Title: h.Label, Width: colWidth})
+
+		for j, item := range t.Items {
+			if h.Key == nil {
+				continue
+			}
+
+			cells[j][i] = formatCell(item.Values[*h.Key], h.ValueType)
+		}
+	}
+
+	for i := 0; i < len(cells); i++ {
+		rows = append(rows, cells[i])
+	}
+
+	v.table.SetColumns(headers)
+	v.table.SetRows(rows)
+}
+
+func (v *AuditDetailsView) renderUnknownType(d details.Details) {
+	output, err := json.MarshalIndent(d, "", "    ")
+	if err != nil {
+		v.viewport.SetContent(fmt.Sprintf("Not supported details type %v", d))
+		return
+	}
+
+	v.viewport.SetContent(string(output))
+	// footer := fmt.Sprintf("%3.f%% • ↑/↓ scroll • q quit", p.viewport.ScrollPercent()*100)
+}
+
+func formatCell(v details.ItemValue, vt details.ItemValueType) string {
+	switch c := v.(type) {
+	case nil:
+		return ""
+	case string:
+		return c
+	case float64:
+		if vt == details.ItemValueBytes {
+			return fmt.Sprintf("%.1f KiB", c/1024)
+		}
+		if vt == details.ItemValueMs {
+			return fmt.Sprintf("%.0f ms", c)
+		}
+		return strconv.FormatFloat(c, 'f', -1, 64)
+	case bool:
+		return strconv.FormatBool(c)
+	case details.URLValue:
+		return c.Value
+	case details.LinkValue:
+		return c.Text
+	case details.CodeValue:
+		return c.Value
+	case details.TextValue:
+		return c.Value
+	case details.NodeValue:
+		return c.Selector
+	case details.SourceLocationValue:
+		return fmt.Sprintf("%s:%d:%d", c.URL, c.Line+1, c.Column+1) // zero-indexed in source
+	case details.NumericValue:
+		return strconv.FormatFloat(c.Value, 'f', -1, 64)
+	default:
+		return fmt.Sprintf("%v", c)
+	}
+}

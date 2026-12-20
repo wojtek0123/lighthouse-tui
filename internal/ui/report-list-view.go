@@ -58,7 +58,7 @@ func NewReportListView(summaryStore *store.SummaryStore, reportStore *store.Repo
 }
 
 // Update states of the ReportListView.
-func (v ReportListView) Update(msg tea.Msg) (ReportListView, tea.Cmd) {
+func (v *ReportListView) Update(msg tea.Msg) (*ReportListView, tea.Cmd) {
 	if !v.focused {
 		return v, nil
 	}
@@ -68,7 +68,7 @@ func (v ReportListView) Update(msg tea.Msg) (ReportListView, tea.Cmd) {
 		switch msg.String() {
 		case "d":
 			return v.deleteRow()
-		case "enter":
+		case enterKey:
 			return v.selectReport()
 		}
 	case HostnameDeletedMsg:
@@ -268,7 +268,7 @@ func (v *ReportListView) SetFocus(f bool) {
 	v.focused = f
 }
 
-func (v ReportListView) selectReport() (ReportListView, tea.Cmd) {
+func (v *ReportListView) selectReport() (*ReportListView, tea.Cmd) {
 	row := v.expandableTable.Selected()
 
 	if row == nil {
@@ -290,7 +290,7 @@ func (v ReportListView) selectReport() (ReportListView, tea.Cmd) {
 	}
 }
 
-func (v ReportListView) deleteRow() (ReportListView, tea.Cmd) {
+func (v *ReportListView) deleteRow() (*ReportListView, tea.Cmd) {
 	row := v.expandableTable.Selected()
 
 	if row == nil {
