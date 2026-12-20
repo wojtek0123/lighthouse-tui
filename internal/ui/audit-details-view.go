@@ -14,14 +14,16 @@ import (
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/components"
 )
 
+// AuditDetailsClosedMsg is a Bubble Tea message dispatched when audit details has closed.
 type AuditDetailsClosedMsg struct{}
 
 const (
-	TableView int = iota
-	ViewportView
-	StringView
+	tableView int = iota
+	viewportView
+	stringView
 )
 
+// AuditDetailsView represents audit details state.
 type AuditDetailsView struct {
 	audit    *report.Audit
 	viewType int
@@ -36,7 +38,8 @@ type AuditDetailsView struct {
 	width, height int
 }
 
-func NewAuditDetailsPane() *AuditDetailsView {
+// NewAuditDetailsView creates new instance of audit details view.
+func NewAuditDetailsView() *AuditDetailsView {
 	s := table.DefaultStyles()
 	s.Selected = s.Selected.
 		Foreground(lipgloss.Color("240")).
@@ -62,117 +65,117 @@ func NewAuditDetailsPane() *AuditDetailsView {
 	}
 }
 
-func (p *AuditDetailsView) Update(msg tea.Msg) (*AuditDetailsView, tea.Cmd) {
+// Update updates audit details view state.
+func (v *AuditDetailsView) Update(msg tea.Msg) (*AuditDetailsView, tea.Cmd) {
 	var cmd tea.Cmd
-	var cmds []tea.Cmd
+	cmds := make([]tea.Cmd, 0, 2)
 
+	//nolint:gocritic
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "f":
-			p.fullscreen = !p.fullscreen
-			return p, nil
-		case "esc":
-			p.fullscreen = false
+			v.fullscreen = !v.fullscreen
+			return v, nil
+		case escKey:
+			v.fullscreen = false
 
-			return p, func() tea.Msg {
+			return v, func() tea.Msg {
 				return AuditDetailsClosedMsg{}
 			}
 		}
 	}
 
-	p.table, cmd = p.table.Update(msg)
+	v.table, cmd = v.table.Update(msg)
 	cmds = append(cmds, cmd)
-	p.viewport, cmd = p.viewport.Update(msg)
+	v.viewport, cmd = v.viewport.Update(msg)
 	cmds = append(cmds, cmd)
 
-	return p, tea.Batch(cmds...)
+	return v, tea.Batch(cmds...)
 }
 
-func (p AuditDetailsView) View() string {
-	if p.audit == nil {
+// View renders audit details layout.
+func (v AuditDetailsView) View() string {
+	if v.audit == nil {
 		return "Not selected any details"
 	}
 
-	switch p.viewType {
-	case TableView:
-		if len(p.table.Rows()) == 0 {
-			return lipgloss.PlaceHorizontal(p.width, lipgloss.Center, lipgloss.NewStyle().PaddingTop(2).Foreground(lipgloss.BrightBlack).Render("No items to show"))
+	switch v.viewType {
+	case tableView:
+		if len(v.table.Rows()) == 0 {
+			return lipgloss.PlaceHorizontal(v.width, lipgloss.Center, lipgloss.NewStyle().PaddingTop(2).Foreground(lipgloss.BrightBlack).Render("No items to show"))
 		}
 
-		return p.table.View()
-	case ViewportView:
-		return p.viewport.View()
+		return v.table.View()
+	case viewportView:
+		return v.viewport.View()
 	default:
-		return p.text
+		return v.text
 	}
 }
 
+// HasAudit returns whether audit is assigned.
 func (v AuditDetailsView) HasAudit() bool {
 	return v.audit != nil
 }
 
+// Fullscreen returns fullscreen field value.
 func (v AuditDetailsView) Fullscreen() bool {
 	return v.fullscreen
 }
 
+// SetFullscreen sets fullscreen.
 func (v *AuditDetailsView) SetFullscreen(f bool) {
 	v.fullscreen = f
 }
 
-func (p *AuditDetailsView) SelectAudit(a *report.Audit) {
-	p.audit = a
-	p.renderDetails(a.Details)
+// SelectAudit selects report audit and render audit details.
+func (v *AuditDetailsView) SelectAudit(a *report.Audit) {
+	v.audit = a
+	v.renderDetails(a.Details)
 }
 
-func (p *AuditDetailsView) SetFocus(f bool) {
-	if p.viewType == TableView {
-		p.table.Focus()
-	} else {
-		p.table.Blur()
+// SetSize sets audit details view width and height.
+func (v *AuditDetailsView) SetSize(w, h int) {
+	v.SetWidth(w)
+
+	v.height = h
+	v.viewport.SetHeight(h)
+	v.table.SetHeight(h)
+}
+
+// SetWidth sets audit details view width.
+func (v *AuditDetailsView) SetWidth(w int) {
+	v.width = w
+
+	v.viewport.SetWidth(w)
+	v.table.SetWidth(w)
+
+	if v.audit != nil {
+		v.renderDetails(v.audit.Details)
 	}
 }
 
-func (p *AuditDetailsView) SetSize(w, h int) {
-	p.SetWidth(w)
-
-	p.height = h
-	p.viewport.SetHeight(h)
-	p.table.SetHeight(h)
-
-}
-
-func (p *AuditDetailsView) SetWidth(w int) {
-	p.width = w
-
-	p.viewport.SetWidth(w)
-	p.table.SetWidth(w)
-
-	if p.audit != nil {
-		p.renderDetails(p.audit.Details)
-	}
-}
-
-func (p *AuditDetailsView) renderDetails(dd details.Details) {
+func (v *AuditDetailsView) renderDetails(dd details.Details) {
 	switch d := dd.(type) {
 	case nil:
-		p.text = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack).Render("No details to display")
-		p.viewType = StringView
+		v.text = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack).Render("No details to display")
+		v.viewType = stringView
 	case *details.Table:
-		p.renderTable(d)
-		p.viewType = TableView
+		v.renderTable(d)
+		v.viewType = tableView
 	default:
-		p.renderUnknownType(d)
-		p.viewType = ViewportView
+		v.renderUnknownType(d)
+		v.viewType = viewportView
 	}
 }
 
-func (p *AuditDetailsView) renderTable(t *details.Table) {
+func (v *AuditDetailsView) renderTable(t *details.Table) {
 	if t == nil {
 		return
 	}
-	p.table.SetRows(nil)
-	p.table.SetColumns(nil)
+	v.table.SetRows(nil)
+	v.table.SetColumns(nil)
 
 	if len(t.Items) == 0 {
 		return
@@ -188,7 +191,7 @@ func (p *AuditDetailsView) renderTable(t *details.Table) {
 		cells[i] = make([]string, len(t.Headings))
 	}
 
-	colWidth := p.width / len(t.Headings)
+	colWidth := v.width / len(t.Headings)
 
 	for i, h := range t.Headings {
 		headers = append(headers, table.Column{Title: h.Label, Width: colWidth})
@@ -206,18 +209,18 @@ func (p *AuditDetailsView) renderTable(t *details.Table) {
 		rows = append(rows, cells[i])
 	}
 
-	p.table.SetColumns(headers)
-	p.table.SetRows(rows)
+	v.table.SetColumns(headers)
+	v.table.SetRows(rows)
 }
 
-func (p *AuditDetailsView) renderUnknownType(d details.Details) {
+func (v *AuditDetailsView) renderUnknownType(d details.Details) {
 	output, err := json.MarshalIndent(d, "", "    ")
 	if err != nil {
-		p.viewport.SetContent(fmt.Sprintf("Not supported details type %v", d))
+		v.viewport.SetContent(fmt.Sprintf("Not supported details type %v", d))
 		return
 	}
 
-	p.viewport.SetContent(string(output))
+	v.viewport.SetContent(string(output))
 	// footer := fmt.Sprintf("%3.f%% • ↑/↓ scroll • q quit", p.viewport.ScrollPercent()*100)
 }
 
@@ -237,7 +240,7 @@ func formatCell(v details.ItemValue, vt details.ItemValueType) string {
 		return strconv.FormatFloat(c, 'f', -1, 64)
 	case bool:
 		return strconv.FormatBool(c)
-	case details.UrlValue:
+	case details.URLValue:
 		return c.Value
 	case details.LinkValue:
 		return c.Text

@@ -11,6 +11,7 @@ const (
 	listView
 )
 
+// ReportView represents report details and report audits.
 type ReportView struct {
 	details *AuditDetailsView
 	list    *ReportAuditsView
@@ -23,15 +24,17 @@ type ReportView struct {
 	height                            int
 }
 
+// NewReportView creates new instance of ReportView.
 func NewReportView(reportStore *store.ReportStore) *ReportView {
 	return &ReportView{
-		details:    NewAuditDetailsPane(),
+		details:    NewAuditDetailsView(),
 		list:       NewReportAuditsView(reportStore),
 		focused:    false,
 		activeView: listView,
 	}
 }
 
+// Update keeps report view up-to-date.
 func (v *ReportView) Update(msg tea.Msg) (*ReportView, tea.Cmd) {
 	var cmd tea.Cmd
 	var cmds []tea.Cmd
@@ -76,6 +79,7 @@ func (v *ReportView) Update(msg tea.Msg) (*ReportView, tea.Cmd) {
 	return v, tea.Batch(cmds...)
 }
 
+// View returns layout of report view.
 func (v ReportView) View() string {
 	if v.details.Fullscreen() && v.details.HasAudit() {
 		return v.details.View()
@@ -88,13 +92,12 @@ func (v ReportView) View() string {
 	return v.list.View()
 }
 
+// SetFocus sets focus.
 func (v *ReportView) SetFocus(f bool) {
 	v.focused = f
-
-	v.list.SetFocus(f)
-	v.details.SetFocus(false)
 }
 
+// SetSize sets width and height.
 func (v *ReportView) SetSize(w, h int) {
 	v.width = w
 	v.height = h

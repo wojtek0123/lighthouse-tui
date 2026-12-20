@@ -24,6 +24,11 @@ var (
 	inactiveTitleColor = lipgloss.Color("240") // Dark Gray.
 )
 
+const (
+	escKey   = "esc"
+	enterKey = "enter"
+)
+
 type runningCmd struct {
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -119,7 +124,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case "ctrl+c", "q":
 			return m, tea.Quit
-		case "esc":
+		case escKey:
 			// TODO: when cmd is running user cannot leave details.
 			if m.showModal {
 				return m.closeModal()

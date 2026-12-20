@@ -68,7 +68,7 @@ func (v *ReportListView) Update(msg tea.Msg) (*ReportListView, tea.Cmd) {
 		switch msg.String() {
 		case "d":
 			return v.deleteRow()
-		case "enter":
+		case enterKey:
 			return v.selectReport()
 		}
 	case HostnameDeletedMsg:

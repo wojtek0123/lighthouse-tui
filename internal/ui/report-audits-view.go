@@ -23,9 +23,10 @@ type progressMetric struct {
 	score float64
 }
 
-// ClosedDetailsMsg is a Bubble Tea message dispatched when report is closed.
+// ClosedDetailsMsg is a Bubble Tea message dispatched when report has closed.
 type ClosedDetailsMsg struct{}
 
+// AuditSelectedMsg is a Bubble Tea message dispatched when report has been selected.
 type AuditSelectedMsg struct {
 	Audit *report.Audit
 }
@@ -45,7 +46,6 @@ type ReportAuditsView struct {
 
 	reportStore *store.ReportStore
 
-	fullscreen bool
 	showHeader bool
 	header     *ReportHeader
 	tabs       *components.Tab
@@ -76,12 +76,9 @@ func NewReportAuditsView(reportStore *store.ReportStore) *ReportAuditsView {
 
 // Update updates result view state.
 func (v *ReportAuditsView) Update(msg tea.Msg) (*ReportAuditsView, tea.Cmd) {
-	// if !v.focused {
-	// 	return v, nil
-	// }
-
 	var cmd tea.Cmd
 
+	//nolint:gocritic
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
@@ -89,7 +86,7 @@ func (v *ReportAuditsView) Update(msg tea.Msg) (*ReportAuditsView, tea.Cmd) {
 			v.showHeader = !v.showHeader
 			v.updateTableHeight()
 			return v, nil
-		case "enter":
+		case enterKey:
 			a, ok := v.SelectedAudit()
 			if !ok || a == nil {
 				return v, nil
@@ -99,7 +96,7 @@ func (v *ReportAuditsView) Update(msg tea.Msg) (*ReportAuditsView, tea.Cmd) {
 			v.table.Blur()
 
 			return v, func() tea.Msg { return AuditSelectedMsg{Audit: a} }
-		case "esc":
+		case escKey:
 			v.focused = false
 			return v, func() tea.Msg { return ClosedDetailsMsg{} }
 		case "[":
@@ -122,6 +119,7 @@ func (v *ReportAuditsView) Update(msg tea.Msg) (*ReportAuditsView, tea.Cmd) {
 	return v, cmd
 }
 
+// SetReport sets report.
 func (v *ReportAuditsView) SetReport(r report.Report) {
 	categories := slices.Collect(maps.Values(r.Categories))
 
@@ -263,7 +261,6 @@ func (v *ReportAuditsView) updateVisibleAudits() {
 	v.table.SetColumns(cols)
 	v.table.SetRows(rows)
 	v.table.SetCursor(0)
-
 }
 
 func (v ReportAuditsView) buildRow(group string, a report.Audit) table.Row {
@@ -276,6 +273,7 @@ func (v ReportAuditsView) buildRow(group string, a report.Audit) table.Row {
 	return table.Row{indicator, group, a.Title}
 }
 
+// SelectedAudit return selected audit.
 func (v ReportAuditsView) SelectedAudit() (*report.Audit, bool) {
 	i := v.table.Cursor()
 
@@ -385,17 +383,6 @@ func RenderPane(header, content string, width, height int, focus bool) string {
 	body := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Width(width).Height(height).BorderTop(false).BorderForeground(borderColor).Render(content)
 
 	return lipgloss.NewStyle().Width(width).Height(height).Render(lipgloss.JoinVertical(lipgloss.Left, topBorder, body))
-}
-
-// SetFocus sets if report view is focus or not.
-func (v *ReportAuditsView) SetFocus(f bool) {
-	v.focused = f
-
-	if f {
-		v.table.Focus()
-	} else {
-		v.table.Blur()
-	}
 }
 
 // SetSize sets width and height.

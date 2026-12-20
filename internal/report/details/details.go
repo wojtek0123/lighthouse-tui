@@ -18,11 +18,17 @@ import (
 
 // TreemapNode mirrors Treemap.Node from treemap.js.
 type TreemapNode struct {
-	Name                           string        `json:"name"`
-	ResourceBytes                  float64       `json:"resourceBytes"`
-	UnusedBytes                    *float64      `json:"unusedBytes,omitempty"`
-	DuplicatedNormalizedModuleName string        `json:"duplicatedNormalizedModuleName,omitempty"`
-	Children                       []TreemapNode `json:"children,omitempty"`
+	// Name is the display name of the node (for example a file or module path).
+	Name string `json:"name"`
+	// ResourceBytes is the total size of the resource represented by the node.
+	ResourceBytes float64 `json:"resourceBytes"`
+	// UnusedBytes is the number of bytes in the node that are unused, if known.
+	UnusedBytes *float64 `json:"unusedBytes,omitempty"`
+	// DuplicatedNormalizedModuleName is the normalized module name shared by
+	// duplicated copies of the same module, if this node is a duplicate.
+	DuplicatedNormalizedModuleName string `json:"duplicatedNormalizedModuleName,omitempty"`
+	// Children holds the nested nodes of this node.
+	Children []TreemapNode `json:"children,omitempty"`
 }
 
 // ---------------------------------------------------------------------------
@@ -46,9 +52,11 @@ type ListItem interface{ isListItem() }
 
 // BaseDetails holds common properties for all details types.
 type BaseDetails struct {
-	// Additional debug or meta information in the LHR.
+	// DebugData holds additional debug or meta information in the LHR.
 	DebugData *DebugData `json:"debugData,omitempty"`
 }
+
+const debugDataType = "debugdata"
 
 // UnmarshalDetails decodes a Details value, dispatching on its "type" field.
 func UnmarshalDetails(data []byte) (Details, error) {
@@ -56,7 +64,7 @@ func UnmarshalDetails(data []byte) (Details, error) {
 		Type string `json:"type"`
 	}
 	if err := json.Unmarshal(data, &probe); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("unmarshal details: %w", err)
 	}
 	switch probe.Type {
 	case "network-tree":
@@ -86,7 +94,7 @@ func UnmarshalDetails(data []byte) (Details, error) {
 	case "treemap-data":
 		var v TreemapData
 		return decodeInto(data, &v, &v)
-	case "debugdata":
+	case debugDataType:
 		var v DebugData
 		return decodeInto(data, &v, &v)
 	default:
@@ -96,7 +104,7 @@ func UnmarshalDetails(data []byte) (Details, error) {
 
 func decodeInto(data []byte, target any, out Details) (Details, error) {
 	if err := json.Unmarshal(data, target); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("unmarshal details: %w", err)
 	}
 	return out, nil
 }
@@ -108,115 +116,172 @@ func decodeInto(data []byte, target any, out Details) (Details, error) {
 // NetworkNode maps an id to a network request node.
 type NetworkNode map[string]NetworkNodeEntry
 
+// NetworkNodeEntry is request node.
 type NetworkNodeEntry struct {
+	// URL is the URL of the network request.
 	URL string `json:"url"`
-	// In ms.
-	NavStartToEndTime float64     `json:"navStartToEndTime"`
-	TransferSize      float64     `json:"transferSize"`
-	IsLongest         bool        `json:"isLongest,omitempty"`
-	Children          NetworkNode `json:"children,omitempty"`
+	// NavStartToEndTime is the time from navigation start to the end of the
+	// request, in ms.
+	NavStartToEndTime float64 `json:"navStartToEndTime"`
+	// TransferSize is the number of bytes transferred for the request.
+	TransferSize float64 `json:"transferSize"`
+	// IsLongest reports whether this request is part of the longest chain.
+	IsLongest bool `json:"isLongest,omitempty"`
+	// Children holds the requests initiated by this request.
+	Children NetworkNode `json:"children,omitempty"`
 }
 
 // NetworkTree shows the entire chain duration and timing/size for all requests
 // (as opposed to CriticalRequestChain).
 type NetworkTree struct {
 	BaseDetails
-	Type         string `json:"type"` // "network-tree"
+	// Type is the discriminator; always "network-tree".
+	Type string `json:"type"`
+	// LongestChain summarizes the longest request chain in the tree.
 	LongestChain struct {
-		// In ms.
+		// Duration is the duration of the longest chain, in ms.
 		Duration float64 `json:"duration"`
 	} `json:"longestChain"`
+	// Chains maps request ids to the root requests of the tree.
 	Chains NetworkNode `json:"chains"`
 }
 
-func (NetworkTree) IsDetails()  {}
+// IsDetails marks NetworkTree as a Details value.
+func (NetworkTree) IsDetails() {}
+
 func (NetworkTree) isListable() {}
 func (NetworkTree) isListItem() {}
 
+// CriticalRequestChain shows the critical request chains of a page, along with
+// a summary of the longest chain.
 type CriticalRequestChain struct {
 	BaseDetails
-	Type         string `json:"type"` // "criticalrequestchain"
+	// Type is the discriminator; always "criticalrequestchain".
+	Type string `json:"type"`
+	// LongestChain summarizes the longest chain of critical requests.
 	LongestChain struct {
-		// In ms.
-		Duration     float64 `json:"duration"`
-		Length       int     `json:"length"`
+		// Duration is the duration of the longest chain, in ms.
+		Duration float64 `json:"duration"`
+		// Length is the number of requests in the longest chain.
+		Length int `json:"length"`
+		// TransferSize is the total bytes transferred along the longest chain.
 		TransferSize float64 `json:"transferSize"`
 	} `json:"longestChain"`
+	// Chains maps request ids to the root nodes of the chains.
 	Chains SimpleCriticalRequestNode `json:"chains"`
 }
 
+// IsDetails marks CriticalRequestChain as a Details value.
 func (CriticalRequestChain) IsDetails() {}
 
+// SimpleCriticalRequestNode maps an id to a critical request node.
 type SimpleCriticalRequestNode map[string]SimpleCriticalRequestNodeEntry
 
+// SimpleCriticalRequestNodeEntry is a request in a critical request chain and
+// the requests it triggers.
 type SimpleCriticalRequestNodeEntry struct {
-	Request  CriticalRequest           `json:"request"`
+	// Request is the critical request itself.
+	Request CriticalRequest `json:"request"`
+	// Children holds the critical requests initiated by this request.
 	Children SimpleCriticalRequestNode `json:"children,omitempty"`
 }
 
+// CriticalRequest describes the timing and size of a single critical request.
 type CriticalRequest struct {
+	// URL is the URL of the request.
 	URL string `json:"url"`
-	// All times in seconds.
-	StartTime            float64 `json:"startTime"`
-	EndTime              float64 `json:"endTime"`
+	// StartTime is when the request started, in seconds.
+	StartTime float64 `json:"startTime"`
+	// EndTime is when the request finished, in seconds.
+	EndTime float64 `json:"endTime"`
+	// ResponseReceivedTime is when the response was received, in seconds.
 	ResponseReceivedTime float64 `json:"responseReceivedTime"`
-	TransferSize         float64 `json:"transferSize"`
+	// TransferSize is the number of bytes transferred for the request.
+	TransferSize float64 `json:"transferSize"`
 }
 
 // ---------------------------------------------------------------------------
 // Filmstrip / Screenshot
 // ---------------------------------------------------------------------------
 
+// Filmstrip is a series of screenshots captured while the page loaded.
 type Filmstrip struct {
 	BaseDetails
-	Type  string          `json:"type"` // "filmstrip"
-	Scale float64         `json:"scale"`
+	// Type is the discriminator; always "filmstrip".
+	Type string `json:"type"`
+	// Scale is the scale factor applied to the frames.
+	Scale float64 `json:"scale"`
+	// Items holds the frames of the filmstrip.
 	Items []FilmstripItem `json:"items"`
 }
 
+// IsDetails marks Filmstrip as a Details value.
 func (Filmstrip) IsDetails() {}
 
+// FilmstripItem is a single frame in a Filmstrip.
 type FilmstripItem struct {
-	// Relative time from navigationStart to this frame, in milliseconds.
+	// Timing is the relative time from navigationStart to this frame, in
+	// milliseconds.
 	Timing float64 `json:"timing"`
-	// Raw timestamp of this frame, in microseconds.
+	// Timestamp is the raw timestamp of this frame, in microseconds.
 	Timestamp float64 `json:"timestamp"`
-	// Data URL encoding of this frame.
+	// Data is the data URL encoding of this frame.
 	Data string `json:"data"`
 }
 
+// Screenshot is a single captured screenshot of the page.
 type Screenshot struct {
 	BaseDetails
-	Type      string  `json:"type"` // "screenshot"
-	Timing    float64 `json:"timing"`
+	// Type is the discriminator; always "screenshot".
+	Type string `json:"type"`
+	// Timing is the relative time from navigationStart to the screenshot, in
+	// milliseconds.
+	Timing float64 `json:"timing"`
+	// Timestamp is the raw timestamp of the screenshot, in microseconds.
 	Timestamp float64 `json:"timestamp"`
-	Data      string  `json:"data"`
+	// Data is the data URL encoding of the screenshot.
+	Data string `json:"data"`
 }
 
+// IsDetails marks Screenshot as a Details value.
 func (Screenshot) IsDetails() {}
 
 // ---------------------------------------------------------------------------
 // List
 // ---------------------------------------------------------------------------
 
+// ListSectionItem is a titled section within a List that wraps a single
+// listable detail.
 type ListSectionItem struct {
-	Type        string         `json:"type"` // "list-section"
-	Title       *string        `json:"title,omitempty"`
-	Description *string        `json:"description,omitempty"`
-	Value       ListableDetail `json:"-"`
+	// Type is the discriminator; always "list-section".
+	Type string `json:"type"`
+	// Title is the optional heading of the section.
+	Title *string `json:"title,omitempty"`
+	// Description is the optional explanatory text of the section.
+	Description *string `json:"description,omitempty"`
+	// Value is the detail displayed in the section. It is encoded and decoded
+	// by the custom JSON methods rather than the struct tag.
+	Value ListableDetail `json:"-"`
 }
 
 func (ListSectionItem) isListItem() {}
 
+// MarshalJSON encodes the section with its Value under the "value" key.
 func (l ListSectionItem) MarshalJSON() ([]byte, error) {
-	return json.Marshal(struct {
+	data, err := json.Marshal(struct {
 		Type        string         `json:"type"`
 		Title       *string        `json:"title,omitempty"`
 		Description *string        `json:"description,omitempty"`
 		Value       ListableDetail `json:"value"`
 	}{"list-section", l.Title, l.Description, l.Value})
+	if err != nil {
+		return nil, fmt.Errorf("marshal list section item: %w", err)
+	}
+	return data, nil
 }
 
+// UnmarshalJSON decodes the section, resolving its "value" into the matching
+// ListableDetail implementation.
 func (l *ListSectionItem) UnmarshalJSON(b []byte) error {
 	var aux struct {
 		Type        string          `json:"type"`
@@ -225,24 +290,30 @@ func (l *ListSectionItem) UnmarshalJSON(b []byte) error {
 		Value       json.RawMessage `json:"value"`
 	}
 	if err := json.Unmarshal(b, &aux); err != nil {
-		return err
+		return fmt.Errorf("unmarshal list section item: %w", err)
 	}
 	v, err := unmarshalListable(aux.Value)
 	if err != nil {
-		return err
+		return fmt.Errorf("unmarshal list table: %w", err)
 	}
 	*l = ListSectionItem{Type: aux.Type, Title: aux.Title, Description: aux.Description, Value: v}
 	return nil
 }
 
+// List is an ordered collection of list sections and listable details.
 type List struct {
 	BaseDetails
-	Type  string     `json:"type"` // "list"
+	// Type is the discriminator; always "list".
+	Type string `json:"type"`
+	// Items holds the list entries, each a ListSectionItem or ListableDetail.
 	Items []ListItem `json:"items"`
 }
 
+// IsDetails marks List as a Details value.
 func (List) IsDetails() {}
 
+// UnmarshalJSON decodes the list, resolving each item into its concrete type
+// based on the item's "type" field.
 func (l *List) UnmarshalJSON(b []byte) error {
 	var aux struct {
 		BaseDetails
@@ -250,7 +321,7 @@ func (l *List) UnmarshalJSON(b []byte) error {
 		Items []json.RawMessage `json:"items"`
 	}
 	if err := json.Unmarshal(b, &aux); err != nil {
-		return err
+		return fmt.Errorf("unmarshal list: %w", err)
 	}
 	l.BaseDetails, l.Type, l.Items = aux.BaseDetails, aux.Type, nil
 	for _, raw := range aux.Items {
@@ -258,19 +329,19 @@ func (l *List) UnmarshalJSON(b []byte) error {
 			Type string `json:"type"`
 		}
 		if err := json.Unmarshal(raw, &probe); err != nil {
-			return err
+			return fmt.Errorf("unmarshal list item: %w", err)
 		}
 		if probe.Type == "list-section" {
 			var s ListSectionItem
 			if err := json.Unmarshal(raw, &s); err != nil {
-				return err
+				return fmt.Errorf("unmarshal list section item: %w", err)
 			}
 			l.Items = append(l.Items, s)
 			continue
 		}
 		d, err := unmarshalListable(raw)
 		if err != nil {
-			return err
+			return fmt.Errorf("unmarshal list table item: %w", err)
 		}
 		item, ok := d.(ListItem)
 		if !ok {
@@ -286,27 +357,45 @@ func unmarshalListable(raw []byte) (ListableDetail, error) {
 		Type string `json:"type"`
 	}
 	if err := json.Unmarshal(raw, &probe); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("unmarshal list table: %w", err)
 	}
 	switch probe.Type {
 	case "table":
 		var v Table
-		return &v, json.Unmarshal(raw, &v)
+		if err := json.Unmarshal(raw, &v); err != nil {
+			return nil, fmt.Errorf("unmarshal table type: %w", err)
+		}
+		return &v, nil
 	case "checklist":
 		var v Checklist
-		return &v, json.Unmarshal(raw, &v)
+		if err := json.Unmarshal(raw, &v); err != nil {
+			return nil, fmt.Errorf("unmarshal checklist type: %w", err)
+		}
+		return &v, nil
 	case "network-tree":
 		var v NetworkTree
-		return &v, json.Unmarshal(raw, &v)
+		if err := json.Unmarshal(raw, &v); err != nil {
+			return nil, fmt.Errorf("unmarshal network-tree type: %w", err)
+		}
+		return &v, nil
 	case "node":
 		var v NodeValue
-		return &v, json.Unmarshal(raw, &v)
+		if err := json.Unmarshal(raw, &v); err != nil {
+			return nil, fmt.Errorf("unmarshal node value type: %w", err)
+		}
+		return &v, nil
 	case "text":
 		var v TextValue
-		return &v, json.Unmarshal(raw, &v)
-	case "debugdata":
+		if err := json.Unmarshal(raw, &v); err != nil {
+			return nil, fmt.Errorf("unmarshal text value type: %w", err)
+		}
+		return &v, nil
+	case debugDataType:
 		var v DebugData
-		return &v, json.Unmarshal(raw, &v)
+		if err := json.Unmarshal(raw, &v); err != nil {
+			return nil, fmt.Errorf("unmarshal debugdata type: %w", err)
+		}
+		return &v, nil
 	default:
 		return nil, fmt.Errorf("details: %q is not a listable detail", probe.Type)
 	}
@@ -316,101 +405,150 @@ func unmarshalListable(raw []byte) (ListableDetail, error) {
 // Opportunity / Table
 // ---------------------------------------------------------------------------
 
+// Opportunity is a table of items describing potential savings for an audit.
 type Opportunity struct {
 	BaseDetails
-	Type     string               `json:"type"` // "opportunity"
+	// Type is the discriminator; always "opportunity".
+	Type string `json:"type"`
+	// Headings describes the columns of the table.
 	Headings []TableColumnHeading `json:"headings"`
-	Items    []OpportunityItem    `json:"items"`
-	// Columns to sort the items by, during grouping.
+	// Items holds the rows of the table.
+	Items []OpportunityItem `json:"items"`
+	// SortedBy lists the columns to sort the items by, during grouping.
 	SortedBy []string `json:"sortedBy,omitempty"`
-	// True if the table is already grouped by entities.
+	// IsEntityGrouped is true if the table is already grouped by entities.
 	IsEntityGrouped bool `json:"isEntityGrouped,omitempty"`
-	// Column keys to skip summing.
+	// SkipSumming lists the column keys to skip summing.
 	SkipSumming []string `json:"skipSumming,omitempty"`
+	// OverallSavingsMs is the overall time savings, in ms.
+	//
 	// Deprecated: alias for metricSavings.LCP; prefer metricSavings.
 	OverallSavingsMs *float64 `json:"overallSavingsMs,omitempty"`
-	// Total byte savings covered by this audit.
+	// OverallSavingsBytes is the total byte savings covered by this audit.
 	OverallSavingsBytes *float64 `json:"overallSavingsBytes,omitempty"`
 }
 
+// IsDetails marks Opportunity as a Details value.
 func (Opportunity) IsDetails() {}
 
+// Checklist is a set of labelled pass/fail items.
 type Checklist struct {
 	BaseDetails
-	Type  string                   `json:"type"` // "checklist"
+	// Type is the discriminator; always "checklist".
+	Type string `json:"type"`
+	// Items maps an item id to its checklist entry.
 	Items map[string]ChecklistItem `json:"items"`
 }
 
-func (Checklist) IsDetails()  {}
+// IsDetails marks Checklist as a Details value.
+func (Checklist) IsDetails() {}
+
 func (Checklist) isListable() {}
 func (Checklist) isListItem() {}
 
+// ChecklistItem is a single entry in a Checklist.
 type ChecklistItem struct {
-	Value bool   `json:"value"`
+	// Value reports whether the check passed.
+	Value bool `json:"value"`
+	// Label is the human-readable description of the check.
 	Label string `json:"label"`
 }
 
+// TableSummary holds aggregate savings for a Table.
 type TableSummary struct {
-	WastedMs    *float64 `json:"wastedMs,omitempty"`
+	// WastedMs is the total wasted time, in ms.
+	WastedMs *float64 `json:"wastedMs,omitempty"`
+	// WastedBytes is the total wasted size, in bytes.
 	WastedBytes *float64 `json:"wastedBytes,omitempty"`
 }
 
+// Table is a generic table of details with column headings and row items.
 type Table struct {
 	BaseDetails
-	Type     string               `json:"type"` // "table"
+	// Type is the discriminator; always "table".
+	Type string `json:"type"`
+	// Headings describes the columns of the table.
 	Headings []TableColumnHeading `json:"headings"`
-	Items    []TableItem          `json:"items"`
-	Summary  *TableSummary        `json:"summary,omitempty"`
-	// Columns to sort the items by, during grouping.
+	// Items holds the rows of the table.
+	Items []TableItem `json:"items"`
+	// Summary holds optional aggregate savings for the table.
+	Summary *TableSummary `json:"summary,omitempty"`
+	// SortedBy lists the columns to sort the items by, during grouping.
 	SortedBy []string `json:"sortedBy,omitempty"`
-	// True if the table is already grouped by entities.
+	// IsEntityGrouped is true if the table is already grouped by entities.
 	IsEntityGrouped bool `json:"isEntityGrouped,omitempty"`
-	// Column keys to skip summing.
+	// SkipSumming lists the column keys to skip summing.
 	SkipSumming []string `json:"skipSumming,omitempty"`
 }
 
-func (Table) IsDetails()  {}
+// IsDetails marks Table as a Details value.
+func (Table) IsDetails() {}
+
 func (Table) isListable() {}
 func (Table) isListItem() {}
 
 // ItemValueType is the string enum of possible types of values within table items.
 type ItemValueType string
 
+// Possible values of ItemValueType.
 const (
-	ItemValueBytes          ItemValueType = "bytes"
-	ItemValueCode           ItemValueType = "code"
-	ItemValueLink           ItemValueType = "link"
-	ItemValueMs             ItemValueType = "ms"
-	ItemValueMulti          ItemValueType = "multi"
-	ItemValueNode           ItemValueType = "node"
+	// ItemValueBytes is a size in bytes.
+	ItemValueBytes ItemValueType = "bytes"
+	// ItemValueCode is text displayed as code.
+	ItemValueCode ItemValueType = "code"
+	// ItemValueLink is a link with text.
+	ItemValueLink ItemValueType = "link"
+	// ItemValueMs is a duration in milliseconds.
+	ItemValueMs ItemValueType = "ms"
+	// ItemValueMulti is a cell that can hold values of several types.
+	ItemValueMulti ItemValueType = "multi"
+	// ItemValueNode is an HTML node.
+	ItemValueNode ItemValueType = "node"
+	// ItemValueSourceLocation is a source location shown as url:line:column.
 	ItemValueSourceLocation ItemValueType = "source-location"
-	ItemValueNumeric        ItemValueType = "numeric"
-	ItemValueText           ItemValueType = "text"
-	ItemValueThumbnail      ItemValueType = "thumbnail"
-	ItemValueTimespanMs     ItemValueType = "timespanMs"
-	ItemValueURL            ItemValueType = "url"
+	// ItemValueNumeric is a numeric value.
+	ItemValueNumeric ItemValueType = "numeric"
+	// ItemValueText is plain text.
+	ItemValueText ItemValueType = "text"
+	// ItemValueThumbnail is a thumbnail image.
+	ItemValueThumbnail ItemValueType = "thumbnail"
+	// ItemValueTimespanMs is a timespan in milliseconds.
+	ItemValueTimespanMs ItemValueType = "timespanMs"
+	// ItemValueURL is a linkified URL.
+	ItemValueURL ItemValueType = "url"
+	// ItemValueBaselineStatus is a web platform baseline status.
 	ItemValueBaselineStatus ItemValueType = "baseline-status"
 )
 
+// SubItemsHeading describes how the sub-items of a column are rendered.
 type SubItemsHeading struct {
-	Key         string        `json:"key"`
-	ValueType   ItemValueType `json:"valueType,omitempty"`
-	DisplayUnit string        `json:"displayUnit,omitempty"`
-	Granularity *float64      `json:"granularity,omitempty"`
+	// Key is the name of the property within the sub-items being described.
+	Key string `json:"key"`
+	// ValueType is the data format of the sub-item values.
+	ValueType ItemValueType `json:"valueType,omitempty"`
+	// DisplayUnit is the unit used when displaying the values.
+	DisplayUnit string `json:"displayUnit,omitempty"`
+	// Granularity is the rounding granularity used when displaying the values.
+	Granularity *float64 `json:"granularity,omitempty"`
 }
 
+// TableColumnHeading describes a single column of a Table or Opportunity.
 type TableColumnHeading struct {
-	// Name of the property within items being described. Nil if SubItemsHeading
-	// is defined and the first row in this column should be empty.
+	// Key is the name of the property within items being described. Nil if
+	// SubItemsHeading is defined and the first row in this column should be
+	// empty.
 	Key *string `json:"key"`
-	// Readable text label of the field.
+	// Label is the readable text label of the field.
 	Label string `json:"label"`
-	// Data format of the column of values being described.
+	// ValueType is the data format of the column of values being described.
 	ValueType ItemValueType `json:"valueType"`
-	// Optional inner table of values that correspond to this column.
+	// SubItemsHeading is an optional inner table of values that correspond to
+	// this column.
 	SubItemsHeading *SubItemsHeading `json:"subItemsHeading,omitempty"`
-	DisplayUnit     string           `json:"displayUnit,omitempty"`
-	Granularity     *float64         `json:"granularity,omitempty"`
+	// DisplayUnit is the unit used when displaying the values.
+	DisplayUnit string `json:"displayUnit,omitempty"`
+	// Granularity is the rounding granularity used when displaying the values.
+	Granularity *float64 `json:"granularity,omitempty"`
 }
 
 // ItemValue is the TS union:
@@ -426,38 +564,54 @@ type ItemValue = any
 
 // TableItem is a table row. Arbitrary column values live in Values.
 type TableItem struct {
+	// DebugData holds optional debug information for the row.
 	DebugData *DebugData
-	SubItems  *TableSubItems
-	Values    map[string]ItemValue
+	// SubItems holds optional rows nested within this row.
+	SubItems *TableSubItems
+	// Values maps column keys to the value of that column in this row.
+	Values map[string]ItemValue
 }
 
 // OpportunityItem is a more specific table row used for opportunity tables.
 type OpportunityItem struct {
 	TableItem
-	URL         string
+	// URL is the URL of the resource the row refers to.
+	URL string
+	// WastedBytes is the number of bytes that could be saved.
 	WastedBytes *float64
-	TotalBytes  *float64
-	WastedMs    *float64
+	// TotalBytes is the total size of the resource, in bytes.
+	TotalBytes *float64
+	// WastedMs is the time that could be saved, in ms.
+	WastedMs *float64
 }
 
+// MarshalJSON encodes the row as a flat JSON object, merging Values with the
+// debugData and subItems properties.
 func (t TableItem) MarshalJSON() ([]byte, error) {
 	m := make(map[string]any, len(t.Values)+2)
 	for k, v := range t.Values {
 		m[k] = v
 	}
 	if t.DebugData != nil {
-		m["debugData"] = t.DebugData
+		m[debugDataType] = t.DebugData
 	}
 	if t.SubItems != nil {
 		m["subItems"] = t.SubItems
 	}
-	return json.Marshal(m)
+	data, err := json.Marshal(m)
+	if err != nil {
+		return nil, fmt.Errorf("marshal table item: %w", err)
+	}
+
+	return data, nil
 }
 
+// UnmarshalJSON decodes a flat JSON object into the row, extracting debugData
+// and subItems and decoding every other property into Values.
 func (t *TableItem) UnmarshalJSON(b []byte) error {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(b, &raw); err != nil {
-		return err
+		return fmt.Errorf("unmarshal table item: %w", err)
 	}
 	*t = TableItem{Values: make(map[string]ItemValue, len(raw))}
 	for k, r := range raw {
@@ -465,13 +619,13 @@ func (t *TableItem) UnmarshalJSON(b []byte) error {
 		case "debugData":
 			var d DebugData
 			if err := json.Unmarshal(r, &d); err != nil {
-				return err
+				return fmt.Errorf("unmarshal table item debugdata: %w", err)
 			}
 			t.DebugData = &d
 		case "subItems":
 			var s TableSubItems
 			if err := json.Unmarshal(r, &s); err != nil {
-				return err
+				return fmt.Errorf("unmarshal table item subitems: %w", err)
 			}
 			t.SubItems = &s
 		default:
@@ -485,14 +639,16 @@ func (t *TableItem) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+// MarshalJSON encodes the row as a flat JSON object, adding the url,
+// wastedBytes, totalBytes and wastedMs properties to the base table item.
 func (o OpportunityItem) MarshalJSON() ([]byte, error) {
 	base, err := o.TableItem.MarshalJSON()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("marshal table item: %w", err)
 	}
 	var m map[string]any
 	if err := json.Unmarshal(base, &m); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("unmarshal opportunity details: %w", err)
 	}
 	m["url"] = o.URL
 	if o.WastedBytes != nil {
@@ -504,9 +660,17 @@ func (o OpportunityItem) MarshalJSON() ([]byte, error) {
 	if o.WastedMs != nil {
 		m["wastedMs"] = *o.WastedMs
 	}
-	return json.Marshal(m)
+	data, err := json.Marshal(m)
+	if err != nil {
+		return nil, fmt.Errorf("marshal opportunity item: %w", err)
+	}
+
+	return data, nil
 }
 
+// UnmarshalJSON decodes a flat JSON object into the row, extracting the url,
+// wastedBytes, totalBytes and wastedMs properties and leaving the rest in the
+// embedded TableItem.
 func (o *OpportunityItem) UnmarshalJSON(b []byte) error {
 	var aux struct {
 		URL         string   `json:"url"`
@@ -515,10 +679,10 @@ func (o *OpportunityItem) UnmarshalJSON(b []byte) error {
 		WastedMs    *float64 `json:"wastedMs"`
 	}
 	if err := json.Unmarshal(b, &aux); err != nil {
-		return err
+		return fmt.Errorf("unmarshal opportunity aux: %w", err)
 	}
 	if err := json.Unmarshal(b, &o.TableItem); err != nil {
-		return err
+		return fmt.Errorf("unmarshal opportunity item: %w", err)
 	}
 	for _, k := range []string{"url", "wastedBytes", "totalBytes", "wastedMs"} {
 		delete(o.Values, k)
@@ -536,10 +700,16 @@ func UnmarshalItemValue(raw []byte) (ItemValue, error) {
 	switch raw[0] {
 	case '"':
 		var s string
-		return s, json.Unmarshal(raw, &s)
+		if err := json.Unmarshal(raw, &s); err != nil {
+			return nil, fmt.Errorf("unmarshal debugdata details: %w", err)
+		}
+		return s, nil
 	case 't', 'f':
 		var b bool
-		return b, json.Unmarshal(raw, &b)
+		if err := json.Unmarshal(raw, &b); err != nil {
+			return nil, fmt.Errorf("unmarshal debugdata details: %w", err)
+		}
+		return b, nil
 	case 'n':
 		return nil, nil // null
 	case '{':
@@ -547,50 +717,85 @@ func UnmarshalItemValue(raw []byte) (ItemValue, error) {
 			Type string `json:"type"`
 		}
 		if err := json.Unmarshal(raw, &probe); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("unmarshal type: %w", err)
 		}
 		switch probe.Type {
-		case "debugdata":
+		case debugDataType:
 			var v DebugData
-			return v, json.Unmarshal(raw, &v)
+			if err := json.Unmarshal(raw, &v); err != nil {
+				return nil, fmt.Errorf("unmarshal debugdata details: %w", err)
+			}
+			return v, nil
 		case "node":
 			var v NodeValue
-			return v, json.Unmarshal(raw, &v)
+			if err := json.Unmarshal(raw, &v); err != nil {
+				return nil, fmt.Errorf("unmarshal node details: %w", err)
+			}
+			return v, nil
 		case "source-location":
 			var v SourceLocationValue
-			return v, json.Unmarshal(raw, &v)
+			if err := json.Unmarshal(raw, &v); err != nil {
+				return nil, fmt.Errorf("unmarshal source-location details: %w", err)
+			}
+			return v, nil
 		case "link":
 			var v LinkValue
-			return v, json.Unmarshal(raw, &v)
+			if err := json.Unmarshal(raw, &v); err != nil {
+				return nil, fmt.Errorf("unmarshal link details: %w", err)
+			}
+			return v, nil
 		case "url":
-			var v UrlValue
-			return v, json.Unmarshal(raw, &v)
+			var v URLValue
+			if err := json.Unmarshal(raw, &v); err != nil {
+				return nil, fmt.Errorf("unmarshal url details: %w", err)
+			}
+			return v, nil
 		case "code":
 			var v CodeValue
-			return v, json.Unmarshal(raw, &v)
+			if err := json.Unmarshal(raw, &v); err != nil {
+				return nil, fmt.Errorf("unmarshal code details: %w", err)
+			}
+			return v, nil
 		case "numeric":
 			var v NumericValue
-			return v, json.Unmarshal(raw, &v)
+			if err := json.Unmarshal(raw, &v); err != nil {
+				return nil, fmt.Errorf("unmarshal numeric details: %w", err)
+			}
+			return v, nil
 		case "text":
 			var v TextValue
-			return v, json.Unmarshal(raw, &v)
+			if err := json.Unmarshal(raw, &v); err != nil {
+				return nil, fmt.Errorf("unmarshal text details: %w", err)
+			}
+			return v, nil
 		case "subitems":
 			var v TableSubItems
-			return v, json.Unmarshal(raw, &v)
+			if err := json.Unmarshal(raw, &v); err != nil {
+				return nil, fmt.Errorf("unmarshal subitems: %w", err)
+			}
+			return v, nil
 		case "baseline-status":
 			var v BaselineStatusValue
-			return v, json.Unmarshal(raw, &v)
+			if err := json.Unmarshal(raw, &v); err != nil {
+				return nil, fmt.Errorf("unmarshal baseline-status: %w", err)
+			}
+			return v, nil
 		}
 		return nil, fmt.Errorf("details: unknown item value type %q", probe.Type)
 	default:
 		var f float64
-		return f, json.Unmarshal(raw, &f)
+		if err := json.Unmarshal(raw, &f); err != nil {
+			return nil, fmt.Errorf("unmarshal details: %w", err)
+		}
+		return f, nil
 	}
 }
 
 // TableSubItems is a table item for rows nested within a top-level TableItem.
 type TableSubItems struct {
-	Type  string      `json:"type"` // "subitems"
+	// Type is the discriminator; always "subitems".
+	Type string `json:"type"`
+	// Items holds the nested rows.
 	Items []TableItem `json:"items"`
 }
 
@@ -601,13 +806,18 @@ type TableSubItems struct {
 // DebugData is not rendered in the final report; it can contain anything.
 // Arbitrary properties live in Fields; "type" is always "debugdata".
 type DebugData struct {
+	// Fields holds the arbitrary properties of the debug data, excluding "type".
 	Fields map[string]any
 }
 
-func (DebugData) IsDetails()  {}
+// IsDetails marks DebugData as a Details value.
+func (DebugData) IsDetails() {}
+
 func (DebugData) isListable() {}
 func (DebugData) isListItem() {}
 
+// MarshalJSON encodes Fields as a flat JSON object with "type" set to
+// "debugdata".
 func (d DebugData) MarshalJSON() ([]byte, error) {
 	m := make(map[string]any, len(d.Fields)+1)
 	for k, v := range d.Fields {
@@ -622,6 +832,8 @@ func (d DebugData) MarshalJSON() ([]byte, error) {
 	return data, nil
 }
 
+// UnmarshalJSON decodes a flat JSON object into Fields, dropping the "type"
+// property.
 func (d *DebugData) UnmarshalJSON(b []byte) error {
 	var m map[string]any
 	if err := json.Unmarshal(b, &m); err != nil {
@@ -632,143 +844,196 @@ func (d *DebugData) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+// TreemapData holds the nodes used to render a treemap of resource sizes.
 type TreemapData struct {
 	BaseDetails
-	Type  string        `json:"type"` // "treemap-data"
+	// Type is the discriminator; always "treemap-data".
+	Type string `json:"type"`
+	// Nodes holds the root nodes of the treemap.
 	Nodes []TreemapNode `json:"nodes"`
 }
 
+// IsDetails marks TreemapData as a Details value.
 func (TreemapData) IsDetails() {}
 
 // ---------------------------------------------------------------------------
 // Value types used within details
 // ---------------------------------------------------------------------------
 
+// Rect is a bounding rectangle, in CSS pixels.
 type Rect struct {
-	Width  float64 `json:"width"`
+	// Width is the width of the rectangle.
+	Width float64 `json:"width"`
+	// Height is the height of the rectangle.
 	Height float64 `json:"height"`
-	Top    float64 `json:"top"`
-	Right  float64 `json:"right"`
+	// Top is the y coordinate of the top edge.
+	Top float64 `json:"top"`
+	// Right is the x coordinate of the right edge.
+	Right float64 `json:"right"`
+	// Bottom is the y coordinate of the bottom edge.
 	Bottom float64 `json:"bottom"`
-	Left   float64 `json:"left"`
+	// Left is the x coordinate of the left edge.
+	Left float64 `json:"left"`
 }
 
 // CodeValue is displayed as code regardless of the heading's valueType.
 type CodeValue struct {
-	Type  string `json:"type"` // "code"
+	// Type is the discriminator; always "code".
+	Type string `json:"type"`
+	// Value is the code text.
 	Value string `json:"value"`
 }
 
 // LinkValue is displayed as a link with text. If URL is empty, it falls back
 // to a basic TextValue.
 type LinkValue struct {
-	Type string `json:"type"` // "link"
+	// Type is the discriminator; always "link".
+	Type string `json:"type"`
+	// Text is the visible text of the link.
 	Text string `json:"text"`
-	URL  string `json:"url"`
+	// URL is the link target.
+	URL string `json:"url"`
 }
 
 // NodeValue is displayed as an HTML node.
 type NodeValue struct {
-	Type string `json:"type"` // "node"
-	// Unique identifier.
-	LhID         string `json:"lhId,omitempty"`
-	Path         string `json:"path,omitempty"`
-	Selector     string `json:"selector,omitempty"`
-	BoundingRect *Rect  `json:"boundingRect,omitempty"`
-	// HTML snippet used to identify the node.
+	// Type is the discriminator; always "node".
+	Type string `json:"type"`
+	// LhID is the unique identifier of the node.
+	LhID string `json:"lhId,omitempty"`
+	// Path is the DOM path of the node.
+	Path string `json:"path,omitempty"`
+	// Selector is a CSS selector that matches the node.
+	Selector string `json:"selector,omitempty"`
+	// BoundingRect is the bounding rectangle of the node.
+	BoundingRect *Rect `json:"boundingRect,omitempty"`
+	// Snippet is the HTML snippet used to identify the node.
 	Snippet string `json:"snippet,omitempty"`
-	// Human-friendly text descriptor for the node.
+	// NodeLabel is a human-friendly text descriptor for the node.
 	NodeLabel string `json:"nodeLabel,omitempty"`
-	// Human-friendly explainer on how to approach the possible fix.
+	// Explanation is a human-friendly explainer on how to approach the
+	// possible fix.
 	Explanation string `json:"explanation,omitempty"`
 }
 
-func (NodeValue) IsDetails()  {}
+// IsDetails marks NodeValue as a Details value.
+func (NodeValue) IsDetails() {}
+
 func (NodeValue) isListable() {}
 func (NodeValue) isListItem() {}
 
 // SourceLocationValue is displayed as url:line:column.
 type SourceLocationValue struct {
-	Type string `json:"type"` // "source-location"
-	// A "url" representing the source file. May not be a valid URL.
+	// Type is the discriminator; always "source-location".
+	Type string `json:"type"`
+	// URL is a "url" representing the source file. May not be a valid URL.
 	URL string `json:"url"`
-	// "network" when the url is the observed resource url (always a valid URL);
-	// "comment" when it comes from a sourceURL comment.
+	// URLProvider is "network" when the url is the observed resource url
+	// (always a valid URL), or "comment" when it comes from a sourceURL
+	// comment.
 	URLProvider string `json:"urlProvider"`
-	// Zero-indexed.
+	// Line is the zero-indexed line number.
 	Line int `json:"line"`
-	// Zero-indexed.
+	// Column is the zero-indexed column number.
 	Column int `json:"column"`
-	// Original file location from the source map.
-	Original     *SourceLocationOriginal `json:"original,omitempty"`
-	FunctionName string                  `json:"functionName,omitempty"`
+	// Original is the original file location from the source map, if any.
+	Original *SourceLocationOriginal `json:"original,omitempty"`
+	// FunctionName is the name of the function at this location, if known.
+	FunctionName string `json:"functionName,omitempty"`
 }
 
+// SourceLocationOriginal is the original location of code as resolved
+// through a source map.
 type SourceLocationOriginal struct {
-	// Relevant file from the map's `sources` array.
-	File   string `json:"file"`
-	Line   int    `json:"line"`
-	Column int    `json:"column"`
+	// File is the relevant file from the map's `sources` array.
+	File string `json:"file"`
+	// Line is the line number in the original file.
+	Line int `json:"line"`
+	// Column is the column number in the original file.
+	Column int `json:"column"`
 }
 
-// UrlValue is displayed as a linkified URL.
-type UrlValue struct {
-	Type  string `json:"type"` // "url"
+// URLValue is displayed as a linkified URL.
+type URLValue struct {
+	// Type is the discriminator; always "url".
+	Type string `json:"type"`
+	// Value is the URL.
 	Value string `json:"value"`
 }
 
 // SnippetValue is a snippet of text with line numbers and annotations.
 type SnippetValue struct {
-	Type  string `json:"type"` // "snippet"
+	// Type is the discriminator; always "snippet".
+	Type string `json:"type"`
+	// Title is the heading of the snippet.
 	Title string `json:"title"`
-	// Node where the content of this snippet came from.
+	// Node is the node where the content of this snippet came from.
 	Node *NodeValue `json:"node,omitempty"`
-	// Lines that should be rendered (only important lines for long snippets).
+	// Lines holds the lines that should be rendered (only important lines
+	// for long snippets).
 	Lines []SnippetLine `json:"lines"`
-	// Total number of lines in the snippet.
+	// LineCount is the total number of lines in the snippet.
 	LineCount int `json:"lineCount"`
-	// Messages about specific lines.
+	// LineMessages holds messages about specific lines.
 	LineMessages []SnippetLineMessage `json:"lineMessages"`
-	// Messages about the snippet in general.
+	// GeneralMessages holds messages about the snippet in general.
 	GeneralMessages []SnippetMessage `json:"generalMessages"`
 }
 
+// SnippetLine is a single rendered line of a SnippetValue.
 type SnippetLine struct {
+	// Content is the text of the line.
 	Content string `json:"content"`
-	// Starting from 1.
-	LineNumber int  `json:"lineNumber"`
-	Truncated  bool `json:"truncated,omitempty"`
+	// LineNumber is the line number, starting from 1.
+	LineNumber int `json:"lineNumber"`
+	// Truncated reports whether the content was truncated.
+	Truncated bool `json:"truncated,omitempty"`
 }
 
+// SnippetLineMessage is a message attached to a specific line of a snippet.
 type SnippetLineMessage struct {
-	// Starting from 1.
-	LineNumber int    `json:"lineNumber"`
-	Message    string `json:"message"`
+	// LineNumber is the line the message refers to, starting from 1.
+	LineNumber int `json:"lineNumber"`
+	// Message is the message text.
+	Message string `json:"message"`
 }
 
+// SnippetMessage is a message about a snippet as a whole.
 type SnippetMessage struct {
+	// Message is the message text.
 	Message string `json:"message"`
 }
 
 // NumericValue is displayed as a ms timing or numeric value based on metric name.
 type NumericValue struct {
-	Type        string   `json:"type"` // "numeric"
-	Value       float64  `json:"value"`
+	// Type is the discriminator; always "numeric".
+	Type string `json:"type"`
+	// Value is the numeric value.
+	Value float64 `json:"value"`
+	// Granularity is the rounding granularity used when displaying the value.
 	Granularity *float64 `json:"granularity,omitempty"`
 }
 
+// TextValue is a plain text value.
 type TextValue struct {
-	Type  string `json:"type"` // "text"
+	// Type is the discriminator; always "text".
+	Type string `json:"type"`
+	// Value is the text.
 	Value string `json:"value"`
 }
 
-func (TextValue) IsDetails()  {}
+// IsDetails marks TextValue as a Details value.
+func (TextValue) IsDetails() {}
+
 func (TextValue) isListable() {}
 func (TextValue) isListItem() {}
 
+// BaselineStatusValue describes the web platform baseline status of a feature.
 type BaselineStatusValue struct {
-	Type string `json:"type"` // "baseline-status"
-	// "high", "low", "limited", or any other string.
-	Status        string `json:"status"`
+	// Type is the discriminator; always "baseline-status".
+	Type string `json:"type"`
+	// Status is "high", "low", "limited", or any other string.
+	Status string `json:"status"`
+	// DisplayString is the human-readable text shown for the status.
 	DisplayString string `json:"displayString"`
 }

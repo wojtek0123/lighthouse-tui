@@ -92,16 +92,23 @@ type Audit struct {
 	Details          details.Details  `json:"details,omitempty"`
 }
 
+// UnmarshalJSON decodes an Audit from JSON.
+//
+// The "details" property is a union whose concrete type depends on its "type"
+// field, so it is captured as raw JSON and decoded with details.UnmarshalDetails.
+// A missing or null "details" leaves Details nil. The local plain type drops
+// Audit's methods so the embedded decode does not call UnmarshalJSON
+// recursively.
 func (a *Audit) UnmarshalJSON(b []byte) error {
-	type plain Audit // drops methods, avoids infinite recursion
+	type plain Audit
 
 	aux := struct {
 		*plain
-		Details json.RawMessage `json:"details"` // shadows plain.Details
+		Details json.RawMessage `json:"details"`
 	}{plain: (*plain)(a)}
 
 	if err := json.Unmarshal(b, &aux); err != nil {
-		return err
+		return fmt.Errorf("unmarshal audit: %w", err)
 	}
 
 	a.Details = nil
