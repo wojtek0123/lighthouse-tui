@@ -2,7 +2,6 @@ package ui
 
 import (
 	"cmp"
-	"log"
 	"maps"
 	"slices"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"charm.land/bubbles/v2/table"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/wojtek0123/lighthouse-tui/internal/report"
 	"github.com/wojtek0123/lighthouse-tui/internal/store"
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/components"
@@ -33,8 +33,6 @@ type AuditSelectedMsg struct {
 
 // ReportAuditsView represents the view model for displaying report results.
 type ReportAuditsView struct {
-	focused bool
-
 	categories    []report.Category
 	groupedAudits map[report.CategoryID][]report.Audit
 
@@ -66,7 +64,6 @@ func NewReportAuditsView(reportStore *store.ReportStore) *ReportAuditsView {
 	return &ReportAuditsView{
 		tabs:        components.NewTabs(),
 		table:       table.New(table.WithFocused(true), table.WithStyles(s)),
-		focused:     true,
 		report:      nil,
 		header:      NewReportHeader(),
 		showHeader:  true,
@@ -92,12 +89,8 @@ func (v *ReportAuditsView) Update(msg tea.Msg) (*ReportAuditsView, tea.Cmd) {
 				return v, nil
 			}
 
-			v.focused = false
-			v.table.Blur()
-
 			return v, func() tea.Msg { return AuditSelectedMsg{Audit: a} }
 		case escKey:
-			v.focused = false
 			return v, func() tea.Msg { return ClosedDetailsMsg{} }
 		case "[":
 			v.tabs.Previous()
@@ -125,8 +118,6 @@ func (v *ReportAuditsView) SetReport(r report.Report) {
 
 	v.setCategories(categories)
 	v.groupedAudits = groupAuditsByCategory(categories, r.Audits)
-
-	log.Printf("audits: %v", v.groupedAudits)
 
 	v.report = &r
 	v.header.Init(r, categories)
@@ -356,33 +347,56 @@ func renderProgressMetrics(metrics []progressMetric, w int) string {
 
 // RenderPane renders pane with borders. Border color change based on focus state.
 func RenderPane(header, content string, width, height int, focus bool) string {
+	if width < 7 || height < 3 {
+		return ""
+	}
+
 	borderColor := inactiveBorderColor
 	titleColor := inactiveTitleColor
-
 	if focus {
 		borderColor = activeBorderColor
 		titleColor = lipgloss.Color("170")
 	}
 
-	borderStyle := lipgloss.NewStyle().Foreground(borderColor)
+	const leftDashCount = 3
+	const corners = 2
+	const titlePadding = 2
+
 	border := lipgloss.RoundedBorder()
-	renderedTitle := lipgloss.NewStyle().Padding(0, 1).Foreground(titleColor).Render(header)
+	borderStyle := lipgloss.NewStyle().Foreground(borderColor)
 
-	leftDashCount := 3
-	corners := 2
+	maxTitle := width - leftDashCount - corners - titlePadding
+	title := lipgloss.NewStyle().
+		Padding(0, 1).
+		Foreground(titleColor).
+		Render(ansi.Truncate(header, maxTitle, "…"))
 
-	spareSpace := width - lipgloss.Width(renderedTitle) - leftDashCount - corners
+	rightDashCount := max(width-lipgloss.Width(title)-leftDashCount-corners, 0)
 
-	topLeftBorder := borderStyle.Render(border.TopLeft)
-	leftDash := strings.Repeat(borderStyle.Render(border.Top), leftDashCount)
-	rightDash := strings.Repeat(borderStyle.Render(border.Top), max(spareSpace, 5))
-	topRightBorder := borderStyle.Render(border.TopRight)
+	topBorder := borderStyle.Render(border.TopLeft+strings.Repeat(border.Top, leftDashCount)) +
+		title +
+		borderStyle.Render(strings.Repeat(border.Top, rightDashCount)+border.TopRight)
 
-	topBorder := topLeftBorder + leftDash + renderedTitle + rightDash + topRightBorder
+	innerWidth := width - 2
+	innerHeight := height - 2
 
-	body := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Width(width).Height(height).BorderTop(false).BorderForeground(borderColor).Render(content)
+	clipped := ""
+	if innerHeight > 0 {
+		clipped = lipgloss.NewStyle().
+			MaxWidth(innerWidth).
+			MaxHeight(innerHeight).
+			Render(content)
+	}
 
-	return lipgloss.NewStyle().Width(width).Height(height).Render(lipgloss.JoinVertical(lipgloss.Left, topBorder, body))
+	body := lipgloss.NewStyle().
+		Border(border).
+		BorderTop(false).
+		BorderForeground(borderColor).
+		Width(width).
+		Height(height - 1). // the top line is drawn separately
+		Render(clipped)
+
+	return lipgloss.JoinVertical(lipgloss.Left, topBorder, body)
 }
 
 // SetSize sets width and height.

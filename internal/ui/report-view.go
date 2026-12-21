@@ -86,7 +86,7 @@ func (v ReportView) View() string {
 	}
 
 	if v.width > 120 {
-		return lipgloss.JoinHorizontal(lipgloss.Left, v.list.View(), v.details.View())
+		return lipgloss.JoinHorizontal(lipgloss.Left, RenderPane("Audits", v.list.View(), v.leftColumnWidth, v.height, v.activeView == listView), RenderPane("Audit details", v.details.View(), v.rightColumnWidth, v.height, v.activeView == detailsView))
 	}
 
 	return v.list.View()
@@ -111,7 +111,7 @@ func (v *ReportView) SetSize(w, h int) {
 		v.list.SetSize(leftColumn, h)
 		v.details.SetSize(rightColumn, h)
 	} else {
-		v.list.SetSize(w, h)
-		v.details.SetSize(w, h)
+		v.list.SetSize(w, h-2)
+		v.details.SetSize(w, h-2)
 	}
 }
