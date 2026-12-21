@@ -42,7 +42,7 @@ type AuditDetailsView struct {
 func NewAuditDetailsView() *AuditDetailsView {
 	s := table.DefaultStyles()
 	s.Selected = s.Selected.
-		Foreground(lipgloss.Color("240")).
+		Foreground(lipgloss.BrightWhite).
 		Background(lipgloss.Black).
 		Bold(false)
 
@@ -59,7 +59,7 @@ func NewAuditDetailsView() *AuditDetailsView {
 
 	return &AuditDetailsView{
 		expandableTable: components.NewExpandableTable(),
-		table:           table.New(table.WithHeight(10), table.WithWidth(100), table.WithFocused(true), table.WithStyles(s)),
+		table:           table.New(table.WithFocused(true), table.WithStyles(s)),
 		viewport:        vp,
 		fullscreen:      false,
 	}
@@ -133,6 +133,7 @@ func (v *AuditDetailsView) SetFullscreen(f bool) {
 func (v *AuditDetailsView) SelectAudit(a *report.Audit) {
 	v.audit = a
 	v.renderDetails(a.Details)
+	v.table.SetCursor(0)
 }
 
 // SetSize sets audit details view width and height.

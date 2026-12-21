@@ -57,7 +57,7 @@ type ReportAuditsView struct {
 func NewReportAuditsView(reportStore *store.ReportStore) *ReportAuditsView {
 	s := table.DefaultStyles()
 	s.Selected = s.Selected.
-		Foreground(lipgloss.Color("240")).
+		Foreground(lipgloss.BrightWhite).
 		Background(lipgloss.Black).
 		Bold(false)
 
