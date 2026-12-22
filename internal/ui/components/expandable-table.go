@@ -333,6 +333,11 @@ func (t *ExpandableTable) UpdateViewport() {
 	}
 }
 
+// Rows returns parent rows with children.
+func (t ExpandableTable) Rows() []FlattenRow {
+	return t.flatten
+}
+
 func clamp(v, low, high int) int {
 	return min(max(v, low), high)
 }

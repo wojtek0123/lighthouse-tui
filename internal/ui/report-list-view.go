@@ -9,9 +9,12 @@ import (
 	"uuid"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/wojtek0123/lighthouse-tui/internal/store"
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/components"
 )
+
+var emptyStateStyle = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack)
 
 // ReportSelectedMsg is a Bubble tea message dispatched when report is selected.
 type ReportSelectedMsg struct {
@@ -43,7 +46,8 @@ type ReportListView struct {
 	summaryStore *store.SummaryStore
 	reportStore  *store.ReportStore
 
-	focused bool
+	focused       bool
+	width, height int
 }
 
 // NewReportListView creates new instance of ReportListView.
@@ -253,6 +257,11 @@ func (v *ReportListView) updateTableHeaders(width int) {
 
 // View renders ReportListView layout.
 func (v ReportListView) View() string {
+
+	if len(v.expandableTable.Rows()) == 0 {
+		return lipgloss.Place(v.width, v.height, lipgloss.Center, lipgloss.Center, emptyStateStyle.Render(lipgloss.JoinVertical(lipgloss.Center, "No reports to show", "Press 'n' to generate a new report")))
+	}
+
 	return v.expandableTable.View()
 }
 
@@ -261,6 +270,8 @@ func (v *ReportListView) SetSize(w, h int) {
 	v.expandableTable.SetWidth(w)
 	v.expandableTable.SetHeight(h)
 	v.updateTableHeaders(w)
+	v.width = w
+	v.height = h
 }
 
 // SetFocus sets if report list view is focus or not.
