@@ -13,8 +13,8 @@ const (
 
 // ReportView represents report details and report audits.
 type ReportView struct {
-	details *AuditDetailsView
-	list    *ReportAuditsView
+	details *AuditView
+	list    *AuditsView
 
 	focused    bool
 	activeView int
@@ -27,8 +27,8 @@ type ReportView struct {
 // NewReportView creates new instance of ReportView.
 func NewReportView(reportStore *store.ReportStore) *ReportView {
 	return &ReportView{
-		details:    NewAuditDetailsView(),
-		list:       NewReportAuditsView(reportStore),
+		details:    NewAuditView(),
+		list:       NewAuditsView(reportStore),
 		focused:    false,
 		activeView: listView,
 	}

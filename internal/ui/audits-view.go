@@ -38,8 +38,8 @@ type AuditSelectedMsg struct {
 	Audit report.Audit
 }
 
-// ReportAuditsView represents the view model for displaying report results.
-type ReportAuditsView struct {
+// AuditsView represents the view model for displaying report results.
+type AuditsView struct {
 	categories    []report.Category
 	groupedAudits map[report.CategoryID][]report.Audit
 
@@ -60,15 +60,15 @@ type ReportAuditsView struct {
 	height int
 }
 
-// NewReportAuditsView creates result view.
-func NewReportAuditsView(reportStore *store.ReportStore) *ReportAuditsView {
+// NewAuditsView creates result view.
+func NewAuditsView(reportStore *store.ReportStore) *AuditsView {
 	s := table.DefaultStyles()
 	s.Selected = s.Selected.
 		Foreground(lipgloss.BrightWhite).
 		Background(lipgloss.Black).
 		Bold(false)
 
-	return &ReportAuditsView{
+	return &AuditsView{
 		tabs:        components.NewTabs(),
 		table:       table.New(table.WithFocused(true), table.WithHeight(10), table.WithWidth(20), table.WithStyles(s)),
 		report:      nil,
@@ -79,7 +79,7 @@ func NewReportAuditsView(reportStore *store.ReportStore) *ReportAuditsView {
 }
 
 // Update updates result view state.
-func (v *ReportAuditsView) Update(msg tea.Msg) (*ReportAuditsView, tea.Cmd) {
+func (v *AuditsView) Update(msg tea.Msg) (*AuditsView, tea.Cmd) {
 	var cmd tea.Cmd
 	var cmds []tea.Cmd
 
@@ -125,7 +125,7 @@ func (v *ReportAuditsView) Update(msg tea.Msg) (*ReportAuditsView, tea.Cmd) {
 }
 
 // SetReport sets report.
-func (v *ReportAuditsView) SetReport(r report.Report) {
+func (v *AuditsView) SetReport(r report.Report) {
 	categories := slices.Collect(maps.Values(r.Categories))
 
 	v.setCategories(categories)
@@ -138,7 +138,7 @@ func (v *ReportAuditsView) SetReport(r report.Report) {
 	v.updateVisibleAudits()
 }
 
-func (v *ReportAuditsView) setCategories(categories []report.Category) {
+func (v *AuditsView) setCategories(categories []report.Category) {
 	tabs := make([]string, 0, len(categories))
 	report.SortCategories(categories)
 
@@ -156,7 +156,7 @@ func (v *ReportAuditsView) setCategories(categories []report.Category) {
 }
 
 // View returns ui of ReportView as string.
-func (v ReportAuditsView) View() string {
+func (v AuditsView) View() string {
 	if v.err != nil {
 		return lipgloss.Place(
 			v.width, v.height,
@@ -194,7 +194,7 @@ func (v ReportAuditsView) View() string {
 	return audits
 }
 
-func (v *ReportAuditsView) updateTableHeight() {
+func (v *AuditsView) updateTableHeight() {
 	headerHeight := 0
 	metricsHeight := lipgloss.Height(renderProgressMetrics(v.metrics, min(v.width, 30)))
 
@@ -236,7 +236,7 @@ func groupAuditsByCategory(categories []report.Category, audits map[string]repor
 	return groupedAudits
 }
 
-func (v *ReportAuditsView) updateVisibleAudits() {
+func (v *AuditsView) updateVisibleAudits() {
 	category := v.categories[v.tabs.Index()]
 	audits := v.groupedAudits[category.ID]
 	rows := make([]table.Row, 0, len(audits))
@@ -267,7 +267,7 @@ func (v *ReportAuditsView) updateVisibleAudits() {
 	v.table.SetCursor(0)
 }
 
-func (v ReportAuditsView) buildRow(group string, a report.Audit) table.Row {
+func (v AuditsView) buildRow(group string, a report.Audit) table.Row {
 	indicator := scoreIndicator(a.Score)
 
 	if v.IsActiveTab(report.PerformanceCategoryID) || v.IsActiveTab(report.AgenticBrowsingCategoryID) {
@@ -282,7 +282,7 @@ func (v ReportAuditsView) buildRow(group string, a report.Audit) table.Row {
 }
 
 // SelectedAudit return selected audit.
-func (v ReportAuditsView) SelectedAudit() (report.Audit, bool) {
+func (v AuditsView) SelectedAudit() (report.Audit, bool) {
 	i := v.table.Cursor()
 
 	if i < 0 || i >= len(v.audits) || v.audits[i] == nil {
@@ -299,7 +299,7 @@ func (v ReportAuditsView) SelectedAudit() (report.Audit, bool) {
 }
 
 // IsActiveTab checks if provided category is active.
-func (v ReportAuditsView) IsActiveTab(c report.CategoryID) bool {
+func (v AuditsView) IsActiveTab(c report.CategoryID) bool {
 	return v.tabs.Active() == report.CategoryOrder[c]
 }
 
@@ -422,7 +422,7 @@ func RenderPane(header, content string, width, height int, focus bool) string {
 	return lipgloss.JoinVertical(lipgloss.Left, topBorder, body)
 }
 
-func (v ReportAuditsView) changeAudit() tea.Cmd {
+func (v AuditsView) changeAudit() tea.Cmd {
 	a, ok := v.SelectedAudit()
 
 	if !ok {
@@ -437,7 +437,7 @@ func (v ReportAuditsView) changeAudit() tea.Cmd {
 }
 
 // SetSize sets width and height.
-func (v *ReportAuditsView) SetSize(w, h int) {
+func (v *AuditsView) SetSize(w, h int) {
 	v.width = w
 	v.height = h
 

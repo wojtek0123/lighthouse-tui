@@ -38,8 +38,8 @@ type HostnameDeletedMsg struct {
 // DeletedHostnameMsg is a Bubble tea message dispatched when all reports are deleted which belongs to a deleted hostname.
 type DeletedHostnameMsg struct{}
 
-// ReportListView represents state of the view.
-type ReportListView struct {
+// ReportsView represents state of the view.
+type ReportsView struct {
 	grouped         store.GroupedSummaries
 	expandableTable *components.ExpandableTable
 
@@ -50,9 +50,9 @@ type ReportListView struct {
 	width, height int
 }
 
-// NewReportListView creates new instance of ReportListView.
-func NewReportListView(summaryStore *store.SummaryStore, reportStore *store.ReportStore) *ReportListView {
-	return &ReportListView{
+// NewReportsView creates new instance of ReportListView.
+func NewReportsView(summaryStore *store.SummaryStore, reportStore *store.ReportStore) *ReportsView {
+	return &ReportsView{
 		expandableTable: components.NewExpandableTable(),
 		grouped:         store.NewGroupedSummaries(),
 		focused:         false,
@@ -62,7 +62,7 @@ func NewReportListView(summaryStore *store.SummaryStore, reportStore *store.Repo
 }
 
 // Update states of the ReportListView.
-func (v *ReportListView) Update(msg tea.Msg) (*ReportListView, tea.Cmd) {
+func (v *ReportsView) Update(msg tea.Msg) (*ReportsView, tea.Cmd) {
 	if !v.focused {
 		return v, nil
 	}
@@ -108,7 +108,7 @@ func (v *ReportListView) Update(msg tea.Msg) (*ReportListView, tea.Cmd) {
 	return v, cmd
 }
 
-func (v *ReportListView) insertSummary(s store.Summary) {
+func (v *ReportsView) insertSummary(s store.Summary) {
 	h := s.Hostname()
 	v.grouped[h] = append(v.grouped[h], s)
 	v.updateTableRows()
@@ -116,7 +116,7 @@ func (v *ReportListView) insertSummary(s store.Summary) {
 
 // deleteReport reports whether the report was removed. It can return true
 // with a non-nil error if only the tmp file cleanup failed.
-func (v ReportListView) deleteReport(id uuid.UUID) (bool, error) {
+func (v ReportsView) deleteReport(id uuid.UUID) (bool, error) {
 	if err := v.summaryStore.SoftDelete(id); err != nil {
 		return false, fmt.Errorf("delete summary %s: %w", id, err)
 	}
@@ -134,7 +134,7 @@ func (v ReportListView) deleteReport(id uuid.UUID) (bool, error) {
 	)
 }
 
-func (v ReportListView) deleteHostname(hostname string, ids []uuid.UUID) tea.Cmd {
+func (v ReportsView) deleteHostname(hostname string, ids []uuid.UUID) tea.Cmd {
 	ids = slices.Clone(ids)
 
 	return func() tea.Msg {
@@ -158,7 +158,7 @@ func (v ReportListView) deleteHostname(hostname string, ids []uuid.UUID) tea.Cmd
 	}
 }
 
-func (v *ReportListView) omitSummary(hostname string, id uuid.UUID) {
+func (v *ReportsView) omitSummary(hostname string, id uuid.UUID) {
 	summaries := v.grouped[hostname]
 
 	i := slices.IndexFunc(summaries, func(s store.Summary) bool {
@@ -175,7 +175,7 @@ func (v *ReportListView) omitSummary(hostname string, id uuid.UUID) {
 	}
 }
 
-func (v *ReportListView) updateTableRows() {
+func (v *ReportsView) updateTableRows() {
 	hostnames := slices.Sorted(maps.Keys(v.grouped))
 	rows := make([]components.TableRow, 0, len(hostnames))
 
@@ -192,7 +192,7 @@ func (v *ReportListView) updateTableRows() {
 	v.expandableTable.SetRows(rows)
 }
 
-func (v *ReportListView) deleteReportCmd(hostname string, id uuid.UUID) tea.Cmd {
+func (v *ReportsView) deleteReportCmd(hostname string, id uuid.UUID) tea.Cmd {
 	return func() tea.Msg {
 		if err := v.summaryStore.SoftDelete(id); err != nil {
 			return ThrowError(err)
@@ -242,7 +242,7 @@ func buildRowChildren(ss store.Summaries) []components.TableChildRow {
 	return rows
 }
 
-func (v *ReportListView) updateTableHeaders(width int) {
+func (v *ReportsView) updateTableHeaders(width int) {
 	var headers = []components.TableHeader{
 		{Title: "Host / Page", Width: width - 70},
 		{Title: "Perf", Width: 10},
@@ -256,7 +256,7 @@ func (v *ReportListView) updateTableHeaders(width int) {
 }
 
 // View renders ReportListView layout.
-func (v ReportListView) View() string {
+func (v ReportsView) View() string {
 	if len(v.expandableTable.Rows()) == 0 {
 		return lipgloss.Place(v.width, v.height, lipgloss.Center, lipgloss.Center, emptyStateStyle.Render(lipgloss.JoinVertical(lipgloss.Center, "No reports to show", "Press 'n' to generate a new report")))
 	}
@@ -265,7 +265,7 @@ func (v ReportListView) View() string {
 }
 
 // SetSize sets size of report list view instance.
-func (v *ReportListView) SetSize(w, h int) {
+func (v *ReportsView) SetSize(w, h int) {
 	v.expandableTable.SetWidth(w)
 	v.expandableTable.SetHeight(h)
 	v.updateTableHeaders(w)
@@ -274,11 +274,11 @@ func (v *ReportListView) SetSize(w, h int) {
 }
 
 // SetFocus sets if report list view is focus or not.
-func (v *ReportListView) SetFocus(f bool) {
+func (v *ReportsView) SetFocus(f bool) {
 	v.focused = f
 }
 
-func (v *ReportListView) selectReport() (*ReportListView, tea.Cmd) {
+func (v *ReportsView) selectReport() (*ReportsView, tea.Cmd) {
 	row := v.expandableTable.Selected()
 
 	if row == nil {
@@ -300,7 +300,7 @@ func (v *ReportListView) selectReport() (*ReportListView, tea.Cmd) {
 	}
 }
 
-func (v *ReportListView) deleteRow() (*ReportListView, tea.Cmd) {
+func (v *ReportsView) deleteRow() (*ReportsView, tea.Cmd) {
 	row := v.expandableTable.Selected()
 
 	if row == nil {
