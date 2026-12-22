@@ -330,7 +330,7 @@ func formatCell(v details.ItemValue, vt details.ItemValueType) string {
 		if vt == details.ItemValueBytes {
 			return fmt.Sprintf("%.1f KiB", c/1024)
 		}
-		if vt == details.ItemValueMs {
+		if vt == details.ItemValueMs || vt == details.ItemValueTimespanMs {
 			return fmt.Sprintf("%.0f ms", c)
 		}
 		return strconv.FormatFloat(c, 'f', -1, 64)
