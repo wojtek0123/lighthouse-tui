@@ -1,8 +1,11 @@
 package ui
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 
 	"charm.land/bubbles/v2/table"
@@ -70,7 +73,6 @@ func (v *AuditDetailsView) Update(msg tea.Msg) (*AuditDetailsView, tea.Cmd) {
 	var cmd tea.Cmd
 	cmds := make([]tea.Cmd, 0, 2)
 
-	//nolint:gocritic
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
@@ -84,6 +86,9 @@ func (v *AuditDetailsView) Update(msg tea.Msg) (*AuditDetailsView, tea.Cmd) {
 				return AuditDetailsClosedMsg{}
 			}
 		}
+	case ChangedAuditMsg:
+		v.SelectAudit(msg.Audit)
+		return v, nil
 	}
 
 	v.table, cmd = v.table.Update(msg)
@@ -100,18 +105,20 @@ func (v AuditDetailsView) View() string {
 		return "Not selected any details"
 	}
 
-	switch v.viewType {
-	case tableView:
-		if len(v.table.Rows()) == 0 {
-			return lipgloss.PlaceHorizontal(v.width, lipgloss.Center, lipgloss.NewStyle().PaddingTop(2).Foreground(lipgloss.BrightBlack).Render("No items to show"))
-		}
+	return v.renderSummary()
 
-		return v.table.View()
-	case viewportView:
-		return v.viewport.View()
-	default:
-		return v.text
-	}
+	// switch v.viewType {
+	// case tableView:
+	// 	if len(v.table.Rows()) == 0 {
+	// 		return lipgloss.PlaceHorizontal(v.width, lipgloss.Center, lipgloss.NewStyle().PaddingTop(2).Foreground(lipgloss.BrightBlack).Render("No items to show"))
+	// 	}
+	//
+	// 	return v.table.View()
+	// case viewportView:
+	// 	return v.viewport.View()
+	// default:
+	// 	return v.text
+	// }
 }
 
 // HasAudit returns whether audit is assigned.
@@ -130,8 +137,8 @@ func (v *AuditDetailsView) SetFullscreen(f bool) {
 }
 
 // SelectAudit selects report audit and render audit details.
-func (v *AuditDetailsView) SelectAudit(a *report.Audit) {
-	v.audit = a
+func (v *AuditDetailsView) SelectAudit(a report.Audit) {
+	v.audit = &a
 	v.renderDetails(a.Details)
 	v.table.SetCursor(0)
 }
@@ -141,8 +148,8 @@ func (v *AuditDetailsView) SetSize(w, h int) {
 	v.SetWidth(w)
 
 	v.height = h
-	v.viewport.SetHeight(h)
-	v.table.SetHeight(h)
+	v.viewport.SetHeight(h - 2)
+	v.table.SetHeight(h - 2)
 }
 
 // SetWidth sets audit details view width.
@@ -223,6 +230,50 @@ func (v *AuditDetailsView) renderUnknownType(d details.Details) {
 
 	v.viewport.SetContent(string(output))
 	// footer := fmt.Sprintf("%3.f%% • ↑/↓ scroll • q quit", p.viewport.ScrollPercent()*100)
+}
+
+var auditDetailsFieldsOrder = map[string]int{
+	"Title":         0,
+	"ID":            1,
+	"Description":   2,
+	"Score":         3,
+	"Numeric value": 4,
+	"Unit":          5,
+}
+
+func (v AuditDetailsView) renderSummary() string {
+	summary := map[string]string{
+		"Title":       v.audit.Title,
+		"ID":          v.audit.ID,
+		"Description": v.audit.Description,
+	}
+
+	if v.audit.Score != nil {
+		summary["Score"] = strconv.FormatFloat(*v.audit.Score, 'f', -1, 64)
+	}
+
+	if v.audit.NumericValue != nil {
+		summary["Numeric value"] = strconv.FormatFloat(*v.audit.NumericValue, 'f', -1, 64)
+	}
+
+	if v.audit.Unit != nil {
+		summary["Unit"] = *v.audit.Unit
+	}
+
+	labels := slices.Collect(maps.Keys(summary))
+	slices.SortFunc(labels, func(a, b string) int {
+		return cmp.Compare(auditDetailsFieldsOrder[a], auditDetailsFieldsOrder[b])
+	})
+
+	maxWidth := maxLabelWidth(labels)
+
+	rows := make([]string, 0, len(labels))
+
+	for _, l := range labels {
+		rows = append(rows, lipgloss.JoinHorizontal(lipgloss.Left, labelStyle.Width(maxWidth).Render(l), metricValueStyle.Width(v.width-maxWidth-1-2).Render(summary[l])))
+	}
+
+	return viewStyle.Render(lipgloss.JoinVertical(lipgloss.Top, rows...))
 }
 
 func formatCell(v details.ItemValue, vt details.ItemValueType) string {

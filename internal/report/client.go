@@ -49,24 +49,36 @@ type ScoreDisplayMode string
 
 const (
 	// MetricSavings displays the score formatted as calculated metric savings.
+	//
+	// Audit result score is determined by the metric savings and product score:
+	//   - 1   - audit passed based on product score
+	//   - 0.5 - audit failed and had no metric savings
+	//   - 0   - audit failed and had metric savings
+	//
 	MetricSavings ScoreDisplayMode = "metricSavings"
 
 	// NonApplicable indicates that the score does not apply to the current context.
+	// The audit turned out to not apply to the page. Score is null and should be ignored.
 	NonApplicable ScoreDisplayMode = "notApplicable"
 
 	// Informative presents the score as contextual information rather than a numerical grade.
+	// The audit is an FYI only, and can't be interpreted as pass/fail. Score is null and should be ignored.
 	Informative ScoreDisplayMode = "informative"
 
 	// Numeric displays the score as a quantitative numerical value.
+	// Scores of 0-1 (map to displayed scores of 0-100).
 	Numeric ScoreDisplayMode = "numeric"
 
 	// Binary displays the score as a simple pass/fail or true/false outcome.
+	// Pass/fail audit (0 and 1 are only possible scores).
 	Binary ScoreDisplayMode = "binary"
 
 	// Manual indicates that the score requires manual evaluation or visual entry.
+	// The audit exists only to tell you to review something yourself. Score is null and should be ignored.
 	Manual ScoreDisplayMode = "manual"
 
 	// Error indicates that an error occurred while calculating or displaying the score.
+	// There was an error while running the audit (check `errorMessage` for details). Score is null and should be ignored.
 	Error ScoreDisplayMode = "error"
 )
 
@@ -80,16 +92,33 @@ type Report struct {
 }
 
 // Audit represents lighthouse audit details.
+// Audit result returned in Lighthouse report. All audits offer a description and score of 0-1.
 type Audit struct {
-	ID               string           `json:"id"`
-	NumericValue     float64          `json:"numericValue"`
-	DisplayValue     string           `json:"displayValue"`
-	Title            string           `json:"title"`
-	Description      string           `json:"description"`
-	Unit             string           `json:"numericUnit"`
-	Score            *float64         `json:"score"`
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	Score       *float64 `json:"score"`
+	// ScoreDisplayMode is a string identifying how the score should be interpreted:
+	//   - 'binary': pass/fail audit (0 and 1 are only possible scores).
+	//   - 'numeric': scores of 0-1 (map to displayed scores of 0-100).
+	// 	 - 'informative': the audit is an FYI only, and can't be interpreted as pass/fail. Score is null and should be ignored.
+	//   - 'notApplicable': the audit turned out to not apply to the page. Score is null and should be ignored.
+	//   - 'manual': The audit exists only to tell you to review something yourself. Score is null and should be ignored.
+	//   - 'error': There was an error while running the audit (check `errorMessage` for details). Score is null and should be ignored.
 	ScoreDisplayMode ScoreDisplayMode `json:"scoreDisplayMode"`
 	Details          details.Details  `json:"details,omitempty"`
+	NumericValue     *float64         `json:"numericValue"`
+	DisplayValue     *string          `json:"displayValue"`
+	Unit             *string          `json:"numericUnit"`
+	MetricSavings    *map[string]int  `json:"metricSavings"`
+	// Explanation explains why the audit failed on the test page.
+	Explanation *string `json:"explanation"`
+	// ScoreOptions includs p10 and median for calculating an audit's log-normal score.
+	ScoringOptions *struct {
+		p10, median float64
+	} `json:"scoringOptions"`
+	// GuidanceLevel is a number indicating how much guidance Lighthouse provides to solve the problem in this audit on a 1-3 scale. Higher means more guidance.
+	GuidanceLevel *int `json:"guidanceLevel"`
 }
 
 // UnmarshalJSON decodes an Audit from JSON.
