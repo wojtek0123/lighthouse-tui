@@ -17,6 +17,10 @@ import (
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/components"
 )
 
+type FullscreenMsg struct {
+	State bool
+}
+
 // AuditDetailsClosedMsg is a Bubble Tea message dispatched when audit details has closed.
 type AuditDetailsClosedMsg struct{}
 
@@ -78,7 +82,7 @@ func (v *AuditView) Update(msg tea.Msg) (*AuditView, tea.Cmd) {
 		switch msg.String() {
 		case "f":
 			v.fullscreen = !v.fullscreen
-			return v, nil
+			return v, func() tea.Msg { return FullscreenMsg{State: v.Fullscreen()} }
 		case escKey:
 			v.fullscreen = false
 
@@ -105,20 +109,23 @@ func (v AuditView) View() string {
 		return "Not selected any details"
 	}
 
-	return v.renderSummary()
+	summary := v.renderSummary()
+	content := ""
 
-	// switch v.viewType {
-	// case tableView:
-	// 	if len(v.table.Rows()) == 0 {
-	// 		return lipgloss.PlaceHorizontal(v.width, lipgloss.Center, lipgloss.NewStyle().PaddingTop(2).Foreground(lipgloss.BrightBlack).Render("No items to show"))
-	// 	}
-	//
-	// 	return v.table.View()
-	// case viewportView:
-	// 	return v.viewport.View()
-	// default:
-	// 	return v.text
-	// }
+	switch v.viewType {
+	case tableView:
+		if len(v.table.Rows()) == 0 {
+			content = lipgloss.PlaceHorizontal(v.width, lipgloss.Center, lipgloss.NewStyle().PaddingTop(2).Foreground(lipgloss.BrightBlack).Render("No items to show"))
+		} else {
+			content = v.table.View()
+		}
+	case viewportView:
+		content = v.viewport.View()
+	default:
+		content = v.text
+	}
+
+	return lipgloss.JoinVertical(lipgloss.Left, summary, content)
 }
 
 // HasAudit returns whether audit is assigned.
@@ -148,8 +155,8 @@ func (v *AuditView) SetSize(w, h int) {
 	v.SetWidth(w)
 
 	v.height = h
-	v.viewport.SetHeight(h - 2)
-	v.table.SetHeight(h - 2)
+	v.viewport.SetHeight(h)
+	v.table.SetHeight(h)
 }
 
 // SetWidth sets audit details view width.
@@ -273,7 +280,8 @@ func (v AuditView) renderSummary() string {
 		rows = append(rows, lipgloss.JoinHorizontal(lipgloss.Left, labelStyle.Width(maxWidth).Render(l), metricValueStyle.Width(v.width-maxWidth-1-2).Render(summary[l])))
 	}
 
-	return viewStyle.Render(lipgloss.JoinVertical(lipgloss.Top, rows...))
+	// return viewStyle.Render(lipgloss.JoinVertical(lipgloss.Top, rows...))
+	return lipgloss.NewStyle().Border(lipgloss.NormalBorder(), false, false, true).BorderForeground(lipgloss.BrightBlack).Render(lipgloss.JoinVertical(lipgloss.Top, rows...))
 }
 
 func formatCell(v details.ItemValue, vt details.ItemValueType) string {
