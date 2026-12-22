@@ -24,9 +24,9 @@ type ReportView struct {
 	focused    bool
 	activeView int
 
-	leftColumnWidth, rightColumnWidth int
-	width                             int
-	height                            int
+	leftColW, rightColW int
+	width               int
+	height              int
 }
 
 // NewReportView creates new instance of ReportView.
@@ -66,7 +66,7 @@ func (v *ReportView) Update(msg tea.Msg) (*ReportView, tea.Cmd) {
 		if msg.State || v.width <= oneColumnThreshold {
 			v.details.SetWidth(v.width)
 		} else {
-			v.details.SetWidth(v.rightColumnWidth)
+			v.details.SetWidth(v.rightColW)
 		}
 	}
 
@@ -90,7 +90,7 @@ func (v ReportView) View() string {
 	}
 
 	if v.width > oneColumnThreshold {
-		return lipgloss.JoinHorizontal(lipgloss.Left, RenderPane("Audits", v.list.View(), v.leftColumnWidth, v.height, v.activeView == listView), RenderPane("Audit details", v.details.View(), v.rightColumnWidth, v.height, v.activeView == detailsView))
+		return lipgloss.JoinHorizontal(lipgloss.Left, RenderPane("Audits", v.list.View(), v.leftColW, v.height, v.activeView == listView), RenderPane("Audit details", v.details.View(), v.rightColW, v.height, v.activeView == detailsView))
 	}
 
 	return v.list.View()
@@ -108,10 +108,10 @@ func (v *ReportView) SetSize(w, h int) {
 	innerHeight := h - 2
 
 	if w > oneColumnThreshold {
-		leftColumn := w - (w / 3)
+		leftColumn := w * 3 / 5
 		rightColumn := w - leftColumn
-		v.leftColumnWidth = leftColumn
-		v.rightColumnWidth = rightColumn
+		v.leftColW = leftColumn
+		v.rightColW = rightColumn
 
 		v.list.SetSize(leftColumn, innerHeight)
 		v.details.SetSize(rightColumn, innerHeight)

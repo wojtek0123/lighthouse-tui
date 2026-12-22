@@ -115,7 +115,8 @@ type Audit struct {
 	Explanation *string `json:"explanation"`
 	// ScoreOptions includs p10 and median for calculating an audit's log-normal score.
 	ScoringOptions *struct {
-		p10, median float64
+		P10    float64 `json:"p10"`
+		Median float64 `json:"median"`
 	} `json:"scoringOptions"`
 	// GuidanceLevel is a number indicating how much guidance Lighthouse provides to solve the problem in this audit on a 1-3 scale. Higher means more guidance.
 	GuidanceLevel *int `json:"guidanceLevel"`

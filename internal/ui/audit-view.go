@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 
 	"charm.land/bubbles/v2/table"
 	"charm.land/bubbles/v2/viewport"
@@ -62,7 +63,7 @@ func NewAuditView() *AuditView {
 		if info.Index >= info.TotalLines {
 			return "   ~ │ "
 		}
-		return fmt.Sprintf("%4d │ ", info.Index+1)
+		return fmt.Sprintf("%3d │ ", info.Index+1)
 	}
 
 	return &AuditView{
@@ -241,12 +242,16 @@ func (v *AuditView) renderUnknownType(d details.Details) {
 }
 
 var auditDetailsFieldsOrder = map[string]int{
-	"Title":         0,
-	"ID":            1,
-	"Description":   2,
-	"Score":         3,
-	"Numeric value": 4,
-	"Unit":          5,
+	"Title":          0,
+	"ID":             1,
+	"Description":    2,
+	"Score":          3,
+	"Numeric value":  4,
+	"Unit":           5,
+	"Metric savings": 6,
+	"Scoring option": 7,
+	"Guidance level": 9,
+	"Explanation":    10,
 }
 
 func (v AuditView) renderSummary() string {
@@ -266,6 +271,36 @@ func (v AuditView) renderSummary() string {
 
 	if v.audit.Unit != nil {
 		summary["Unit"] = *v.audit.Unit
+	}
+
+	if v.audit.MetricSavings != nil {
+		b := strings.Builder{}
+		metricSavings := *v.audit.MetricSavings
+		keys := slices.Sorted(maps.Keys(metricSavings))
+
+		for i, key := range keys {
+			fmt.Fprintf(&b, "%s: %d", key, metricSavings[key])
+			if i < len(keys)-1 {
+				b.WriteString("\n")
+			}
+		}
+
+		summary["Metric savings"] = b.String()
+	}
+
+	if v.audit.ScoringOptions != nil {
+		b := strings.Builder{}
+		fmt.Fprintf(&b, "p10: %f\n", v.audit.ScoringOptions.P10)
+		fmt.Fprintf(&b, "median: %f", v.audit.ScoringOptions.Median)
+		summary["Scoring options"] = b.String()
+	}
+
+	if v.audit.Explanation != nil {
+		summary["Explanation"] = *v.audit.Explanation
+	}
+
+	if v.audit.GuidanceLevel != nil {
+		summary["Guidance level"] = strconv.Itoa(*v.audit.GuidanceLevel)
 	}
 
 	labels := slices.Collect(maps.Keys(summary))
