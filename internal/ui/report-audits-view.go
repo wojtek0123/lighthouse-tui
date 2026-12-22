@@ -2,6 +2,8 @@ package ui
 
 import (
 	"cmp"
+	"fmt"
+	"log"
 	"maps"
 	"slices"
 	"strings"
@@ -23,12 +25,17 @@ type progressMetric struct {
 	score float64
 }
 
+// ChangedAuditMsg is a Bubble Tea message dispatched when audit has been changed.
+type ChangedAuditMsg struct {
+	Audit report.Audit
+}
+
 // ClosedDetailsMsg is a Bubble Tea message dispatched when report has closed.
 type ClosedDetailsMsg struct{}
 
 // AuditSelectedMsg is a Bubble Tea message dispatched when report has been selected.
 type AuditSelectedMsg struct {
-	Audit *report.Audit
+	Audit report.Audit
 }
 
 // ReportAuditsView represents the view model for displaying report results.
@@ -63,7 +70,7 @@ func NewReportAuditsView(reportStore *store.ReportStore) *ReportAuditsView {
 
 	return &ReportAuditsView{
 		tabs:        components.NewTabs(),
-		table:       table.New(table.WithFocused(true), table.WithStyles(s)),
+		table:       table.New(table.WithFocused(true), table.WithHeight(10), table.WithWidth(20), table.WithStyles(s)),
 		report:      nil,
 		header:      NewReportHeader(),
 		showHeader:  true,
@@ -74,6 +81,7 @@ func NewReportAuditsView(reportStore *store.ReportStore) *ReportAuditsView {
 // Update updates result view state.
 func (v *ReportAuditsView) Update(msg tea.Msg) (*ReportAuditsView, tea.Cmd) {
 	var cmd tea.Cmd
+	var cmds []tea.Cmd
 
 	//nolint:gocritic
 	switch msg := msg.(type) {
@@ -85,7 +93,7 @@ func (v *ReportAuditsView) Update(msg tea.Msg) (*ReportAuditsView, tea.Cmd) {
 			return v, nil
 		case enterKey:
 			a, ok := v.SelectedAudit()
-			if !ok || a == nil {
+			if !ok {
 				return v, nil
 			}
 
@@ -94,22 +102,26 @@ func (v *ReportAuditsView) Update(msg tea.Msg) (*ReportAuditsView, tea.Cmd) {
 			return v, func() tea.Msg { return ClosedDetailsMsg{} }
 		case "[":
 			v.tabs.Previous()
-
 			v.updateVisibleAudits()
 
-			return v, nil
+			return v, v.changeAudit()
 		case "]":
 			v.tabs.Next()
-
 			v.updateVisibleAudits()
 
-			return v, nil
+			return v, v.changeAudit()
 		}
 	}
 
+	cursor := v.table.Cursor()
 	v.table, cmd = v.table.Update(msg)
+	cmds = append(cmds, cmd)
 
-	return v, cmd
+	if cursor != v.table.Cursor() && len(v.audits) > 0 {
+		cmds = append(cmds, v.changeAudit())
+	}
+
+	return v, tea.Batch(cmds...)
 }
 
 // SetReport sets report.
@@ -191,6 +203,7 @@ func (v *ReportAuditsView) updateTableHeight() {
 	}
 
 	v.table.SetHeight(max(v.height-lipgloss.Height(v.tabs.View())-headerHeight-metricsHeight, 1))
+	log.Printf("table height %d %d %d %d", v.height, lipgloss.Height(v.tabs.View()), headerHeight, metricsHeight)
 }
 
 func groupAuditsByCategory(categories []report.Category, audits map[string]report.Audit) map[report.CategoryID][]report.Audit {
@@ -258,21 +271,31 @@ func (v ReportAuditsView) buildRow(group string, a report.Audit) table.Row {
 	indicator := scoreIndicator(a.Score)
 
 	if v.IsActiveTab(report.PerformanceCategoryID) || v.IsActiveTab(report.AgenticBrowsingCategoryID) {
-		return table.Row{indicator, a.DisplayValue, group, a.Title}
+		if a.DisplayValue == nil {
+			return table.Row{indicator, "", group, a.Title}
+		}
+
+		return table.Row{indicator, *a.DisplayValue, group, a.Title}
 	}
 
 	return table.Row{indicator, group, a.Title}
 }
 
 // SelectedAudit return selected audit.
-func (v ReportAuditsView) SelectedAudit() (*report.Audit, bool) {
+func (v ReportAuditsView) SelectedAudit() (report.Audit, bool) {
 	i := v.table.Cursor()
 
 	if i < 0 || i >= len(v.audits) || v.audits[i] == nil {
-		return nil, false
+		return report.Audit{}, false
 	}
 
-	return v.audits[i], true
+	a := v.audits[i]
+
+	if a == nil {
+		return report.Audit{}, false
+	}
+
+	return *a, true
 }
 
 // IsActiveTab checks if provided category is active.
@@ -397,6 +420,20 @@ func RenderPane(header, content string, width, height int, focus bool) string {
 		Render(clipped)
 
 	return lipgloss.JoinVertical(lipgloss.Left, topBorder, body)
+}
+
+func (v ReportAuditsView) changeAudit() tea.Cmd {
+	a, ok := v.SelectedAudit()
+
+	if !ok {
+		return ThrowError(fmt.Errorf("change audit: %T cannot be a audit", a))
+	}
+
+	return func() tea.Msg {
+		return ChangedAuditMsg{
+			Audit: a,
+		}
+	}
 }
 
 // SetSize sets width and height.

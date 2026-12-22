@@ -72,7 +72,7 @@ func maxLabelWidth(labels []string) int {
 }
 
 // View return ReportHeader view.
-func (r ReportHeader) View() string {
+func (r *ReportHeader) View() string {
 	rows := make([]string, 0, len(r.labels))
 
 	for i, l := range r.labels {

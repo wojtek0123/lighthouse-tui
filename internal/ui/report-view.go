@@ -55,20 +55,13 @@ func (v *ReportView) Update(msg tea.Msg) (*ReportView, tea.Cmd) {
 			v.details.SelectAudit(a)
 		}
 		return v, nil
+	case ChangedAuditMsg:
+		v.details.SelectAudit(msg.Audit)
 	}
 
 	if v.activeView == listView {
-		cursor := v.list.table.Cursor()
-
 		v.list, cmd = v.list.Update(msg)
 		cmds = append(cmds, cmd)
-
-		if cursor != v.list.table.Cursor() {
-			a, ok := v.list.SelectedAudit()
-			if ok {
-				v.details.SelectAudit(a)
-			}
-		}
 	}
 
 	if v.activeView == detailsView {
