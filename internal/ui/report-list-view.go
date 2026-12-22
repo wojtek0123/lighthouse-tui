@@ -257,7 +257,6 @@ func (v *ReportListView) updateTableHeaders(width int) {
 
 // View renders ReportListView layout.
 func (v ReportListView) View() string {
-
 	if len(v.expandableTable.Rows()) == 0 {
 		return lipgloss.Place(v.width, v.height, lipgloss.Center, lipgloss.Center, emptyStateStyle.Render(lipgloss.JoinVertical(lipgloss.Center, "No reports to show", "Press 'n' to generate a new report")))
 	}
