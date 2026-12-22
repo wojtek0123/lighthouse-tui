@@ -65,7 +65,7 @@ const (
 type Model struct {
 	reportView     *ReportView
 	modal          *URLModal
-	reportListView *ReportListView
+	reportListView *ReportsView
 
 	reportsStore   *store.ReportStore
 	summariesStore *store.SummaryStore
@@ -84,7 +84,7 @@ type Model struct {
 // InitialModel creates initial state of the app.
 func InitialModel(sStore *store.SummaryStore, rStore *store.ReportStore) (Model, error) {
 	return Model{
-		reportListView: NewReportListView(sStore, rStore),
+		reportListView: NewReportsView(sStore, rStore),
 		reportView:     NewReportView(rStore),
 		modal:          NewURLModal(),
 		ready:          false,

@@ -26,8 +26,8 @@ const (
 	stringView
 )
 
-// AuditDetailsView represents audit details state.
-type AuditDetailsView struct {
+// AuditView represents audit details state.
+type AuditView struct {
 	audit    *report.Audit
 	viewType int
 
@@ -41,8 +41,8 @@ type AuditDetailsView struct {
 	width, height int
 }
 
-// NewAuditDetailsView creates new instance of audit details view.
-func NewAuditDetailsView() *AuditDetailsView {
+// NewAuditView creates new instance of audit details view.
+func NewAuditView() *AuditView {
 	s := table.DefaultStyles()
 	s.Selected = s.Selected.
 		Foreground(lipgloss.BrightWhite).
@@ -60,7 +60,7 @@ func NewAuditDetailsView() *AuditDetailsView {
 		return fmt.Sprintf("%4d │ ", info.Index+1)
 	}
 
-	return &AuditDetailsView{
+	return &AuditView{
 		expandableTable: components.NewExpandableTable(),
 		table:           table.New(table.WithFocused(true), table.WithStyles(s)),
 		viewport:        vp,
@@ -69,7 +69,7 @@ func NewAuditDetailsView() *AuditDetailsView {
 }
 
 // Update updates audit details view state.
-func (v *AuditDetailsView) Update(msg tea.Msg) (*AuditDetailsView, tea.Cmd) {
+func (v *AuditView) Update(msg tea.Msg) (*AuditView, tea.Cmd) {
 	var cmd tea.Cmd
 	cmds := make([]tea.Cmd, 0, 2)
 
@@ -100,7 +100,7 @@ func (v *AuditDetailsView) Update(msg tea.Msg) (*AuditDetailsView, tea.Cmd) {
 }
 
 // View renders audit details layout.
-func (v AuditDetailsView) View() string {
+func (v AuditView) View() string {
 	if v.audit == nil {
 		return "Not selected any details"
 	}
@@ -122,29 +122,29 @@ func (v AuditDetailsView) View() string {
 }
 
 // HasAudit returns whether audit is assigned.
-func (v AuditDetailsView) HasAudit() bool {
+func (v AuditView) HasAudit() bool {
 	return v.audit != nil
 }
 
 // Fullscreen returns fullscreen field value.
-func (v AuditDetailsView) Fullscreen() bool {
+func (v AuditView) Fullscreen() bool {
 	return v.fullscreen
 }
 
 // SetFullscreen sets fullscreen.
-func (v *AuditDetailsView) SetFullscreen(f bool) {
+func (v *AuditView) SetFullscreen(f bool) {
 	v.fullscreen = f
 }
 
 // SelectAudit selects report audit and render audit details.
-func (v *AuditDetailsView) SelectAudit(a report.Audit) {
+func (v *AuditView) SelectAudit(a report.Audit) {
 	v.audit = &a
 	v.renderDetails(a.Details)
 	v.table.SetCursor(0)
 }
 
 // SetSize sets audit details view width and height.
-func (v *AuditDetailsView) SetSize(w, h int) {
+func (v *AuditView) SetSize(w, h int) {
 	v.SetWidth(w)
 
 	v.height = h
@@ -153,7 +153,7 @@ func (v *AuditDetailsView) SetSize(w, h int) {
 }
 
 // SetWidth sets audit details view width.
-func (v *AuditDetailsView) SetWidth(w int) {
+func (v *AuditView) SetWidth(w int) {
 	v.width = w
 
 	v.viewport.SetWidth(w)
@@ -164,7 +164,7 @@ func (v *AuditDetailsView) SetWidth(w int) {
 	}
 }
 
-func (v *AuditDetailsView) renderDetails(dd details.Details) {
+func (v *AuditView) renderDetails(dd details.Details) {
 	switch d := dd.(type) {
 	case nil:
 		v.text = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack).Render("No details to display")
@@ -178,7 +178,7 @@ func (v *AuditDetailsView) renderDetails(dd details.Details) {
 	}
 }
 
-func (v *AuditDetailsView) renderTable(t *details.Table) {
+func (v *AuditView) renderTable(t *details.Table) {
 	if t == nil {
 		return
 	}
@@ -221,7 +221,7 @@ func (v *AuditDetailsView) renderTable(t *details.Table) {
 	v.table.SetRows(rows)
 }
 
-func (v *AuditDetailsView) renderUnknownType(d details.Details) {
+func (v *AuditView) renderUnknownType(d details.Details) {
 	output, err := json.MarshalIndent(d, "", "    ")
 	if err != nil {
 		v.viewport.SetContent(fmt.Sprintf("Not supported details type %v", d))
@@ -241,7 +241,7 @@ var auditDetailsFieldsOrder = map[string]int{
 	"Unit":          5,
 }
 
-func (v AuditDetailsView) renderSummary() string {
+func (v AuditView) renderSummary() string {
 	summary := map[string]string{
 		"Title":       v.audit.Title,
 		"ID":          v.audit.ID,
