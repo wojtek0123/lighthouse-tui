@@ -17,6 +17,7 @@ import (
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/components"
 )
 
+// FullscreenMsg is a Bubble Tea message dispatched when fullscreen mode has changed.
 type FullscreenMsg struct {
 	State bool
 }
