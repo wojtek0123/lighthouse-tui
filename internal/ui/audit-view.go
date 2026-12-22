@@ -276,13 +276,12 @@ func (v AuditView) renderSummary() string {
 	if v.audit.MetricSavings != nil {
 		b := strings.Builder{}
 		metricSavings := *v.audit.MetricSavings
-		keys := slices.Sorted(maps.Keys(metricSavings))
 
-		for i, key := range keys {
-			fmt.Fprintf(&b, "%s: %d", key, metricSavings[key])
-			if i < len(keys)-1 {
+		for i, key := range slices.Sorted(maps.Keys(metricSavings)) {
+			if i > 0 {
 				b.WriteString("\n")
 			}
+			fmt.Fprintf(&b, "%s: %d", key, metricSavings[key])
 		}
 
 		summary["Metric savings"] = b.String()
