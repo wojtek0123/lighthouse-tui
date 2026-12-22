@@ -9,6 +9,8 @@ import (
 	"github.com/wojtek0123/lighthouse-tui/internal/store"
 )
 
+const OneColumnThreshold = 120
+
 const (
 	detailsView int = iota
 	listView
@@ -48,7 +50,7 @@ func (v *ReportView) Update(msg tea.Msg) (*ReportView, tea.Cmd) {
 		return v, nil
 	case AuditSelectedMsg:
 		v.activeView = detailsView
-		v.details.SetFullscreen(v.width <= 120)
+		v.details.SetFullscreen(v.width <= OneColumnThreshold)
 		v.details.SelectAudit(msg.Audit)
 		return v, nil
 	case OpenReportMsg:
@@ -60,6 +62,12 @@ func (v *ReportView) Update(msg tea.Msg) (*ReportView, tea.Cmd) {
 		return v, nil
 	case ChangedAuditMsg:
 		v.details.SelectAudit(msg.Audit)
+	case FullscreenMsg:
+		if msg.State || v.width <= OneColumnThreshold {
+			v.details.SetWidth(v.width)
+		} else {
+			v.details.SetWidth(v.rightColumnWidth)
+		}
 	}
 
 	if v.activeView == listView {
@@ -81,7 +89,7 @@ func (v ReportView) View() string {
 		return v.details.View()
 	}
 
-	if v.width > 120 {
+	if v.width > OneColumnThreshold {
 		return lipgloss.JoinHorizontal(lipgloss.Left, RenderPane("Audits", v.list.View(), v.leftColumnWidth, v.height, v.activeView == listView), RenderPane("Audit details", v.details.View(), v.rightColumnWidth, v.height, v.activeView == detailsView))
 	}
 
@@ -99,7 +107,7 @@ func (v *ReportView) SetSize(w, h int) {
 	v.height = h
 	innerHeight := h - 2
 
-	if w > 120 {
+	if w > OneColumnThreshold {
 		leftColumn := w - (w / 3)
 		rightColumn := w - leftColumn
 		v.leftColumnWidth = leftColumn

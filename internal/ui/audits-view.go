@@ -101,11 +101,13 @@ func (v *AuditsView) Update(msg tea.Msg) (*AuditsView, tea.Cmd) {
 		case "[":
 			v.tabs.Previous()
 			v.updateVisibleAudits()
+			v.updateTableHeight()
 
 			return v, v.changeAudit()
 		case "]":
 			v.tabs.Next()
 			v.updateVisibleAudits()
+			v.updateTableHeight()
 
 			return v, v.changeAudit()
 		}
@@ -194,14 +196,19 @@ func (v AuditsView) View() string {
 }
 
 func (v *AuditsView) updateTableHeight() {
-	headerHeight := 0
-	metricsHeight := lipgloss.Height(renderProgressMetrics(v.metrics, min(v.width, 30)))
+	headerH := 0
+	metricsH := 0
+	tabsH := lipgloss.Height(v.tabs.View())
 
-	if v.showHeader {
-		headerHeight = lipgloss.Height(v.header.View())
+	if len(v.metrics) > 0 {
+		metricsH = lipgloss.Height(renderProgressMetrics(v.metrics, min(v.width, 30)))
 	}
 
-	v.table.SetHeight(max(v.height-lipgloss.Height(v.tabs.View())-headerHeight-metricsHeight, 1))
+	if v.showHeader {
+		headerH = lipgloss.Height(v.header.View())
+	}
+
+	v.table.SetHeight(max(v.height-tabsH-headerH-metricsH, 1))
 }
 
 func groupAuditsByCategory(categories []report.Category, audits map[string]report.Audit) map[report.CategoryID][]report.Audit {
@@ -367,6 +374,10 @@ func renderProgressMetrics(metrics []progressMetric, w int) string {
 }
 
 func (v AuditsView) changeAudit() tea.Cmd {
+	if len(v.audits) == 0 {
+		return nil
+	}
+
 	a, ok := v.SelectedAudit()
 
 	if !ok {
