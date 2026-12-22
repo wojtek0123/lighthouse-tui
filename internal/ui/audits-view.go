@@ -3,7 +3,6 @@ package ui
 import (
 	"cmp"
 	"fmt"
-	"log"
 	"maps"
 	"slices"
 	"strings"
@@ -12,7 +11,6 @@ import (
 	"charm.land/bubbles/v2/table"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 	"github.com/wojtek0123/lighthouse-tui/internal/report"
 	"github.com/wojtek0123/lighthouse-tui/internal/store"
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/components"
@@ -136,6 +134,7 @@ func (v *AuditsView) SetReport(r report.Report) {
 	v.showHeader = true
 
 	v.updateVisibleAudits()
+	v.updateTableHeight()
 }
 
 func (v *AuditsView) setCategories(categories []report.Category) {
@@ -203,7 +202,6 @@ func (v *AuditsView) updateTableHeight() {
 	}
 
 	v.table.SetHeight(max(v.height-lipgloss.Height(v.tabs.View())-headerHeight-metricsHeight, 1))
-	log.Printf("table height %d %d %d %d", v.height, lipgloss.Height(v.tabs.View()), headerHeight, metricsHeight)
 }
 
 func groupAuditsByCategory(categories []report.Category, audits map[string]report.Audit) map[report.CategoryID][]report.Audit {
@@ -366,60 +364,6 @@ func renderProgressMetrics(metrics []progressMetric, w int) string {
 	}
 
 	return lipgloss.JoinVertical(lipgloss.Top, views...)
-}
-
-// RenderPane renders pane with borders. Border color change based on focus state.
-func RenderPane(header, content string, width, height int, focus bool) string {
-	if width < 7 || height < 3 {
-		return ""
-	}
-
-	borderColor := inactiveBorderColor
-	titleColor := inactiveTitleColor
-	if focus {
-		borderColor = activeBorderColor
-		titleColor = lipgloss.Color("170")
-	}
-
-	const leftDashCount = 3
-	const corners = 2
-	const titlePadding = 2
-
-	border := lipgloss.RoundedBorder()
-	borderStyle := lipgloss.NewStyle().Foreground(borderColor)
-
-	maxTitle := width - leftDashCount - corners - titlePadding
-	title := lipgloss.NewStyle().
-		Padding(0, 1).
-		Foreground(titleColor).
-		Render(ansi.Truncate(header, maxTitle, "…"))
-
-	rightDashCount := max(width-lipgloss.Width(title)-leftDashCount-corners, 0)
-
-	topBorder := borderStyle.Render(border.TopLeft+strings.Repeat(border.Top, leftDashCount)) +
-		title +
-		borderStyle.Render(strings.Repeat(border.Top, rightDashCount)+border.TopRight)
-
-	innerWidth := width - 2
-	innerHeight := height - 2
-
-	clipped := ""
-	if innerHeight > 0 {
-		clipped = lipgloss.NewStyle().
-			MaxWidth(innerWidth).
-			MaxHeight(innerHeight).
-			Render(content)
-	}
-
-	body := lipgloss.NewStyle().
-		Border(border).
-		BorderTop(false).
-		BorderForeground(borderColor).
-		Width(width).
-		Height(height - 1). // the top line is drawn separately
-		Render(clipped)
-
-	return lipgloss.JoinVertical(lipgloss.Left, topBorder, body)
 }
 
 func (v AuditsView) changeAudit() tea.Cmd {

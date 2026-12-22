@@ -1,8 +1,11 @@
 package ui
 
 import (
+	"strings"
+
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/wojtek0123/lighthouse-tui/internal/store"
 )
 
@@ -94,6 +97,7 @@ func (v *ReportView) SetFocus(f bool) {
 func (v *ReportView) SetSize(w, h int) {
 	v.width = w
 	v.height = h
+	innerHeight := h - 2
 
 	if w > 120 {
 		leftColumn := w - (w / 3)
@@ -101,10 +105,64 @@ func (v *ReportView) SetSize(w, h int) {
 		v.leftColumnWidth = leftColumn
 		v.rightColumnWidth = rightColumn
 
-		v.list.SetSize(leftColumn, h)
-		v.details.SetSize(rightColumn, h)
+		v.list.SetSize(leftColumn, innerHeight)
+		v.details.SetSize(rightColumn, innerHeight)
 	} else {
-		v.list.SetSize(w, h-2)
-		v.details.SetSize(w, h-2)
+		v.list.SetSize(w, innerHeight)
+		v.details.SetSize(w, innerHeight)
 	}
+}
+
+// RenderPane renders pane with borders. Border color change based on focus state.
+func RenderPane(header, content string, width, height int, focus bool) string {
+	if width < 7 || height < 3 {
+		return ""
+	}
+
+	borderColor := inactiveBorderColor
+	titleColor := inactiveTitleColor
+	if focus {
+		borderColor = activeBorderColor
+		titleColor = lipgloss.Color("170")
+	}
+
+	const leftDashCount = 3
+	const corners = 2
+	const titlePadding = 2
+
+	border := lipgloss.RoundedBorder()
+	borderStyle := lipgloss.NewStyle().Foreground(borderColor)
+
+	maxTitle := width - leftDashCount - corners - titlePadding
+	title := lipgloss.NewStyle().
+		Padding(0, 1).
+		Foreground(titleColor).
+		Render(ansi.Truncate(header, maxTitle, "…"))
+
+	rightDashCount := max(width-lipgloss.Width(title)-leftDashCount-corners, 0)
+
+	topBorder := borderStyle.Render(border.TopLeft+strings.Repeat(border.Top, leftDashCount)) +
+		title +
+		borderStyle.Render(strings.Repeat(border.Top, rightDashCount)+border.TopRight)
+
+	innerWidth := width - 2
+	innerHeight := height - 2
+
+	clipped := ""
+	if innerHeight > 0 {
+		clipped = lipgloss.NewStyle().
+			MaxWidth(innerWidth).
+			MaxHeight(innerHeight).
+			Render(content)
+	}
+
+	body := lipgloss.NewStyle().
+		Border(border).
+		BorderTop(false).
+		BorderForeground(borderColor).
+		Width(width).
+		Height(height - 1). // the top line is drawn separately
+		Render(clipped)
+
+	return lipgloss.JoinVertical(lipgloss.Left, topBorder, body)
 }
