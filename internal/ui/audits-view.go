@@ -5,9 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 
-	"charm.land/bubbles/v2/progress"
 	"charm.land/bubbles/v2/table"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -16,10 +14,11 @@ import (
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/components"
 )
 
-const progressMaxWidth = 75
+const baseMetricsCount = 5
 
-type progressMetric struct {
+type metric struct {
 	label string
+	value string
 	score float64
 }
 
@@ -43,9 +42,9 @@ type AuditsView struct {
 
 	err            error
 	report         *report.Report
-	audits         []*report.Audit // audits showed in table
-	metrics        []progressMetric
-	overviewScores []progressMetric
+	audits         []report.Audit // audits showed in table
+	metrics        []metric
+	overviewScores []metric
 
 	reportStore *store.ReportStore
 
@@ -182,10 +181,10 @@ func (v AuditsView) View() string {
 		metadata := v.header.View()
 		parts = append([]string{metadata}, parts...)
 	}
-	if metrics := renderProgressMetrics(v.metrics, min(v.width, 30)); metrics != "" {
+	if metrics := v.renderProgressMetrics(v.metrics, min(v.width, 30)); metrics != "" {
 		parts = append(parts, metrics)
 	}
-	if overviewScore := renderProgressMetrics(v.overviewScores, min(v.width, 31)); overviewScore != "" {
+	if overviewScore := v.renderProgressMetrics(v.overviewScores, min(v.width, 31)); overviewScore != "" {
 		parts = append(parts, overviewScore)
 	}
 	parts = append(parts, v.table.View())
@@ -201,7 +200,7 @@ func (v *AuditsView) updateTableHeight() {
 	tabsH := lipgloss.Height(v.tabs.View())
 
 	if len(v.metrics) > 0 {
-		metricsH = lipgloss.Height(renderProgressMetrics(v.metrics, min(v.width, 30)))
+		metricsH = lipgloss.Height(v.renderProgressMetrics(v.metrics, min(v.width, 30)))
 	}
 
 	if v.showHeader {
@@ -245,10 +244,14 @@ func (v *AuditsView) updateVisibleAudits() {
 	category := v.categories[v.tabs.Index()]
 	audits := v.groupedAudits[category.ID]
 	rows := make([]table.Row, 0, len(audits))
-	tableAudits := make([]*report.Audit, 0, len(audits))
-	cols := buildColumns(category.ID, v.width)
-	metrics := []progressMetric{}
 
+	defaultMetricsCount := 0
+	if category.ID == report.PerformanceCategoryID {
+		defaultMetricsCount = baseMetricsCount
+	}
+	metrics := make([]metric, 0, defaultMetricsCount)
+
+	v.metrics = metrics
 	v.table.SetRows(nil)
 
 	for _, a := range audits {
@@ -257,17 +260,16 @@ func (v *AuditsView) updateVisibleAudits() {
 		})
 		group := category.AuditRefs[idx].Group
 
-		if group == "metrics" {
-			metrics = append(metrics, progressMetric{label: a.Title, score: *a.Score})
-		} else {
-			tableAudits = append(tableAudits, &a)
-			rows = append(rows, v.buildRow(group, a))
+		if group == "metrics" && a.DisplayValue != nil && a.Score != nil {
+			metrics = append(metrics, metric{label: a.Title, score: *a.Score, value: *a.DisplayValue})
 		}
+
+		rows = append(rows, v.buildRow(group, a))
 	}
 
+	v.audits = audits
 	v.metrics = metrics
-	v.audits = tableAudits
-	v.table.SetColumns(cols)
+	v.table.SetColumns(buildColumns(category.ID, v.width))
 	v.table.SetRows(rows)
 	v.table.SetCursor(0)
 }
@@ -290,17 +292,13 @@ func (v AuditsView) buildRow(group string, a report.Audit) table.Row {
 func (v AuditsView) SelectedAudit() (report.Audit, bool) {
 	i := v.table.Cursor()
 
-	if i < 0 || i >= len(v.audits) || v.audits[i] == nil {
+	if i < 0 || i >= len(v.audits) {
 		return report.Audit{}, false
 	}
 
 	a := v.audits[i]
 
-	if a == nil {
-		return report.Audit{}, false
-	}
-
-	return *a, true
+	return a, true
 }
 
 // IsActiveTab checks if provided category is active.
@@ -344,12 +342,18 @@ func scoreIndicator(s *float64) string {
 	}
 }
 
-func renderProgressMetrics(metrics []progressMetric, w int) string {
+func (v AuditsView) renderProgressMetrics(metrics []metric, w int) string {
 	if len(metrics) == 0 {
 		return ""
 	}
+	views := make([]string, 0, len(metrics))
+	maxLabelW := 0
 
-	views := []string{}
+	for _, m := range metrics {
+		if len(m.label) > maxLabelW {
+			maxLabelW = len(m.label)
+		}
+	}
 
 	for _, metric := range metrics {
 		color := lipgloss.Red
@@ -360,17 +364,10 @@ func renderProgressMetrics(metrics []progressMetric, w int) string {
 			color = lipgloss.Yellow
 		}
 
-		p := progress.New(progress.WithColors(color))
-		p.SetWidth(min(w, progressMaxWidth))
-
-		freeSpace := 60 - lipgloss.Width(metric.label) - lipgloss.Width(p.ViewAs(metric.score))
-
-		separator := strings.Repeat(" ", freeSpace)
-
-		views = append(views, lipgloss.JoinHorizontal(lipgloss.Left, metric.label, separator, p.ViewAs(metric.score)))
+		views = append(views, lipgloss.JoinHorizontal(lipgloss.Left, labelStyle.Width(maxLabelW).Render(metric.label), "  ", metricValueStyle.Foreground(color).Render(metric.value)))
 	}
 
-	return lipgloss.JoinVertical(lipgloss.Top, views...)
+	return lipgloss.NewStyle().Width(v.width).Border(lipgloss.NormalBorder(), false, false, true, false).Render(lipgloss.JoinVertical(lipgloss.Left, views...))
 }
 
 func (v AuditsView) changeAudit() tea.Cmd {
