@@ -18,10 +18,10 @@ const (
 )
 
 var (
-	activeBorderColor   = lipgloss.Color("62")  // Indigo/Purple.
-	inactiveBorderColor = lipgloss.Color("240") // Dark Gray.
-	// activeTitleColor    = lipgloss.Color("212") // Pink.
-	inactiveTitleColor = lipgloss.Color("240") // Dark Gray.
+	activeBorderColor   = lipgloss.BrightWhite
+	inactiveBorderColor = lipgloss.BrightBlack
+	activeTitleColor    = lipgloss.BrightWhite
+	inactiveTitleColor  = lipgloss.BrightBlack
 )
 
 const (
