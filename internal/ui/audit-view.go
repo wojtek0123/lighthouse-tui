@@ -170,6 +170,7 @@ func (v *AuditView) SetSize(w, h int) {
 	v.updateDetailsSpace()
 }
 
+// SetHeight sets audit details view height.
 func (v *AuditView) SetHeight(h int) {
 	v.height = h
 	v.updateDetailsSpace()
