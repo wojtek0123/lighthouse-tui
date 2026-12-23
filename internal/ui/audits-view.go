@@ -179,7 +179,7 @@ func (v AuditsView) View() string {
 		metadata := v.header.View()
 		parts = append([]string{metadata}, parts...)
 	}
-	if metrics := v.renderProgressMetrics(); metrics != "" {
+	if metrics := v.renderMetrics(); metrics != "" {
 		parts = append(parts, metrics)
 	}
 	parts = append(parts, v.table.View())
@@ -195,7 +195,7 @@ func (v *AuditsView) updateTableHeight() {
 	tabsH := lipgloss.Height(v.tabs.View())
 
 	if len(v.metrics) > 0 {
-		metricsH = lipgloss.Height(v.renderProgressMetrics())
+		metricsH = lipgloss.Height(v.renderMetrics())
 	}
 
 	if v.showHeader {
@@ -340,7 +340,7 @@ func scoreIndicator(s *float64) string {
 	}
 }
 
-func (v AuditsView) renderProgressMetrics() string {
+func (v AuditsView) renderMetrics() string {
 	if len(v.metrics) == 0 {
 		return ""
 	}
@@ -366,7 +366,7 @@ func (v AuditsView) renderProgressMetrics() string {
 		views = append(views, lipgloss.JoinHorizontal(lipgloss.Left, labelStyle.Width(maxLabelW).Render(l), "  ", metricValueStyle.Foreground(color).Render(m.value)))
 	}
 
-	return lipgloss.NewStyle().Width(v.width).Border(lipgloss.NormalBorder(), false, false, true, false).Render(lipgloss.JoinVertical(lipgloss.Left, views...))
+	return lipgloss.NewStyle().Width(v.width).Border(lipgloss.NormalBorder(), false, false, true, false).BorderForeground(lipgloss.BrightBlack).Render(lipgloss.JoinVertical(lipgloss.Left, views...))
 }
 
 func (v AuditsView) changeAudit() tea.Cmd {

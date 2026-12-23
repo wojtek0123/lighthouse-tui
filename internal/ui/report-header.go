@@ -10,7 +10,7 @@ import (
 
 var labelStyle = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack).MarginRight(2)
 var metricValueStyle = lipgloss.NewStyle()
-var viewStyle = lipgloss.NewStyle().Border(lipgloss.NormalBorder(), false, false, true, false)
+var viewStyle = lipgloss.NewStyle().Border(lipgloss.NormalBorder(), false, false, true, false).BorderForeground(lipgloss.BrightBlack)
 
 // ReportHeader represents metadata and summary of a report.
 type ReportHeader struct {

@@ -336,7 +336,7 @@ func (v AuditView) renderSummary() string {
 	}
 
 	// return viewStyle.Render(lipgloss.JoinVertical(lipgloss.Top, rows...))
-	return lipgloss.NewStyle().Border(lipgloss.NormalBorder(), false, false, true).Render(lipgloss.JoinVertical(lipgloss.Top, rows...))
+	return lipgloss.NewStyle().Border(lipgloss.NormalBorder(), false, false, true).BorderForeground(lipgloss.BrightBlack).Render(lipgloss.JoinVertical(lipgloss.Top, rows...))
 }
 
 func formatCell(v details.ItemValue, vt details.ItemValueType) string {
