@@ -15,7 +15,6 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/wojtek0123/lighthouse-tui/internal/report"
 	"github.com/wojtek0123/lighthouse-tui/internal/report/details"
-	"github.com/wojtek0123/lighthouse-tui/internal/ui/components"
 )
 
 // FullscreenMsg is a Bubble Tea message dispatched when fullscreen mode has changed.
@@ -39,12 +38,11 @@ type AuditView struct {
 
 	fullscreen bool
 
-	table           table.Model
-	viewport        viewport.Model
-	expandableTable *components.ExpandableTable
-	text            string
+	table    table.Model
+	viewport viewport.Model
+	text     string
 
-	width, height int
+	width, height, detailsHeight int
 }
 
 // NewAuditView creates new instance of audit details view.
@@ -67,10 +65,9 @@ func NewAuditView() *AuditView {
 	}
 
 	return &AuditView{
-		expandableTable: components.NewExpandableTable(),
-		table:           table.New(table.WithFocused(true), table.WithStyles(s)),
-		viewport:        vp,
-		fullscreen:      false,
+		table:      table.New(table.WithFocused(true), table.WithStyles(s)),
+		viewport:   vp,
+		fullscreen: false,
 	}
 }
 
@@ -84,16 +81,17 @@ func (v *AuditView) Update(msg tea.Msg) (*AuditView, tea.Cmd) {
 		switch msg.String() {
 		case "f":
 			v.fullscreen = !v.fullscreen
+			v.updateDetailsSpace()
 			return v, func() tea.Msg { return FullscreenMsg{State: v.Fullscreen()} }
 		case escKey:
 			v.fullscreen = false
-
+			v.updateDetailsSpace()
 			return v, func() tea.Msg {
 				return AuditDetailsClosedMsg{}
 			}
 		}
 	case ChangedAuditMsg:
-		v.SelectAudit(msg.Audit)
+		v.SetAudit(msg.Audit)
 		return v, nil
 	}
 
@@ -117,7 +115,7 @@ func (v AuditView) View() string {
 	switch v.viewType {
 	case tableView:
 		if len(v.table.Rows()) == 0 {
-			content = lipgloss.PlaceHorizontal(v.width, lipgloss.Center, lipgloss.NewStyle().PaddingTop(2).Foreground(lipgloss.BrightBlack).Render("No items to show"))
+			content = lipgloss.Place(v.width, v.detailsHeight, lipgloss.Center, lipgloss.Center, lipgloss.NewStyle().Foreground(lipgloss.BrightBlack).Render("No items to show"))
 		} else {
 			content = v.table.View()
 		}
@@ -145,11 +143,23 @@ func (v *AuditView) SetFullscreen(f bool) {
 	v.fullscreen = f
 }
 
-// SelectAudit selects report audit and render audit details.
-func (v *AuditView) SelectAudit(a report.Audit) {
+// SetAudit selects report audit and render audit details.
+func (v *AuditView) SetAudit(a report.Audit) {
 	v.audit = &a
 	v.renderDetails(a.Details)
 	v.table.SetCursor(0)
+	v.viewport.SetXOffset(0)
+	v.viewport.SetYOffset(0)
+
+	v.updateDetailsSpace()
+}
+
+func (v *AuditView) updateDetailsSpace() {
+	summaryH := lipgloss.Height(v.renderSummary())
+
+	v.detailsHeight = v.height - summaryH
+	v.viewport.SetHeight(v.detailsHeight)
+	v.table.SetHeight(v.detailsHeight)
 }
 
 // SetSize sets audit details view width and height.
@@ -157,8 +167,13 @@ func (v *AuditView) SetSize(w, h int) {
 	v.SetWidth(w)
 
 	v.height = h
-	v.viewport.SetHeight(h)
-	v.table.SetHeight(h)
+	v.updateDetailsSpace()
+}
+
+// SetHeight sets audit details view height.
+func (v *AuditView) SetHeight(h int) {
+	v.height = h
+	v.updateDetailsSpace()
 }
 
 // SetWidth sets audit details view width.
@@ -176,7 +191,8 @@ func (v *AuditView) SetWidth(w int) {
 func (v *AuditView) renderDetails(dd details.Details) {
 	switch d := dd.(type) {
 	case nil:
-		v.text = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack).Render("No details to display")
+
+		v.text = lipgloss.Place(v.width, v.detailsHeight, lipgloss.Center, lipgloss.Center, lipgloss.NewStyle().Foreground(lipgloss.BrightBlack).Render("No details to display"))
 		v.viewType = stringView
 	case *details.Table:
 		v.renderTable(d)
@@ -242,19 +258,23 @@ func (v *AuditView) renderUnknownType(d details.Details) {
 }
 
 var auditDetailsFieldsOrder = map[string]int{
-	"Title":          0,
-	"ID":             1,
-	"Description":    2,
-	"Score":          3,
-	"Numeric value":  4,
-	"Unit":           5,
-	"Metric savings": 6,
-	"Scoring option": 7,
-	"Guidance level": 9,
-	"Explanation":    10,
+	"Title":           0,
+	"ID":              1,
+	"Description":     2,
+	"Score":           3,
+	"Numeric value":   4,
+	"Unit":            5,
+	"Metric savings":  6,
+	"Scoring options": 7,
+	"Guidance level":  9,
+	"Explanation":     10,
 }
 
 func (v AuditView) renderSummary() string {
+	if v.audit == nil {
+		return ""
+	}
+
 	summary := map[string]string{
 		"Title":       v.audit.Title,
 		"ID":          v.audit.ID,
@@ -316,7 +336,7 @@ func (v AuditView) renderSummary() string {
 	}
 
 	// return viewStyle.Render(lipgloss.JoinVertical(lipgloss.Top, rows...))
-	return lipgloss.NewStyle().Border(lipgloss.NormalBorder(), false, false, true).BorderForeground(lipgloss.BrightBlack).Render(lipgloss.JoinVertical(lipgloss.Top, rows...))
+	return lipgloss.NewStyle().Border(lipgloss.NormalBorder(), false, false, true).Render(lipgloss.JoinVertical(lipgloss.Top, rows...))
 }
 
 func formatCell(v details.ItemValue, vt details.ItemValueType) string {

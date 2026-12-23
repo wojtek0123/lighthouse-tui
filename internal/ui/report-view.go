@@ -51,17 +51,17 @@ func (v *ReportView) Update(msg tea.Msg) (*ReportView, tea.Cmd) {
 	case AuditSelectedMsg:
 		v.activeView = detailsView
 		v.details.SetFullscreen(v.width <= oneColumnThreshold)
-		v.details.SelectAudit(msg.Audit)
+		v.details.SetAudit(msg.Audit)
 		return v, nil
 	case OpenReportMsg:
 		v.list.SetReport(msg.Report)
 		a, ok := v.list.SelectedAudit()
 		if ok {
-			v.details.SelectAudit(a)
+			v.details.SetAudit(a)
 		}
 		return v, nil
 	case ChangedAuditMsg:
-		v.details.SelectAudit(msg.Audit)
+		v.details.SetAudit(msg.Audit)
 	case FullscreenMsg:
 		if msg.State || v.width <= oneColumnThreshold {
 			v.details.SetWidth(v.width)
@@ -86,14 +86,14 @@ func (v *ReportView) Update(msg tea.Msg) (*ReportView, tea.Cmd) {
 // View returns layout of report view.
 func (v ReportView) View() string {
 	if v.details.Fullscreen() && v.details.HasAudit() {
-		return v.details.View()
+		return RenderPane("Audit details", v.details.View(), v.width, v.height, v.activeView == detailsView)
 	}
 
 	if v.width > oneColumnThreshold {
 		return lipgloss.JoinHorizontal(lipgloss.Left, RenderPane("Audits", v.list.View(), v.leftColW, v.height, v.activeView == listView), RenderPane("Audit details", v.details.View(), v.rightColW, v.height, v.activeView == detailsView))
 	}
 
-	return v.list.View()
+	return RenderPane("Audits", v.list.View(), v.width, v.height, v.activeView == listView)
 }
 
 // SetFocus sets focus.
