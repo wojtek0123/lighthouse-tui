@@ -6,10 +6,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/wojtek0123/lighthouse-tui/internal/ui/styles"
 )
 
 var (
-	highlightRowStyle = lipgloss.NewStyle().Background(lipgloss.Black)
+	highlightRowStyle = lipgloss.NewStyle().Background(styles.SurfaceAccent)
 	cellStyle         = lipgloss.NewStyle().Padding(0, 1)
 )
 

@@ -9,6 +9,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/wojtek0123/lighthouse-tui/internal/ui/styles"
 )
 
 // EnteredURLMsg is a Bubble Tea message dispatched when a user submits a URL.
@@ -109,7 +110,7 @@ func (m URLModal) View(width, height int) string {
 
 	m.input.SetWidth(width / 4)
 
-	background := lipgloss.NewStyle().Background(lipgloss.Black).Padding(1, 2)
+	background := lipgloss.NewStyle().Background(styles.Black).Padding(1, 2)
 	// errMsgStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("1"))
 
 	errorMsg := ""

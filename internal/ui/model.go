@@ -7,21 +7,14 @@ import (
 	"uuid"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 	"github.com/wojtek0123/lighthouse-tui/internal/report"
 	"github.com/wojtek0123/lighthouse-tui/internal/store"
+	"github.com/wojtek0123/lighthouse-tui/internal/ui/styles"
 )
 
 const (
 	minTerminalWidth  int = 50
 	minTerminalHeight int = 20
-)
-
-var (
-	activeBorderColor   = lipgloss.BrightWhite
-	inactiveBorderColor = lipgloss.BrightBlack
-	activeTitleColor    = lipgloss.BrightWhite
-	inactiveTitleColor  = lipgloss.BrightBlack
 )
 
 const (
@@ -57,8 +50,9 @@ type FetchedReportMsg struct {
 type focusView int
 
 const (
-	reportList focusView = iota
-	reportDetails
+	reportListView focusView = iota
+	reportDetailsView
+	modalView
 )
 
 // Model represents app main type.
@@ -90,7 +84,7 @@ func InitialModel(sStore *store.SummaryStore, rStore *store.ReportStore) (Model,
 		ready:          false,
 		reportsStore:   rStore,
 		summariesStore: sStore,
-		active:         reportList,
+		active:         reportListView,
 	}, nil
 }
 
@@ -112,7 +106,6 @@ func (m Model) Init() tea.Cmd {
 // Update is running in loop to keep state up to date.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
-	var cmds []tea.Cmd
 
 	m.focusActiveView()
 
@@ -154,22 +147,23 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case ReportSelectedMsg:
 		return m.openReport(msg.ID)
 	case ClosedDetailsMsg:
-		m.active = reportList
+		m.active = reportListView
 		return m, nil
 	}
 
-	if m.showModal {
-		*m.modal, cmd = m.modal.Update(msg)
-		cmds = append(cmds, cmd)
-	} else {
+	switch m.active {
+	case reportListView:
 		m.reportListView, cmd = m.reportListView.Update(msg)
-		cmds = append(cmds, cmd)
-
+	case reportDetailsView:
 		m.reportView, cmd = m.reportView.Update(msg)
-		cmds = append(cmds, cmd)
+
+	case modalView:
+		if m.modal != nil {
+			*m.modal, cmd = m.modal.Update(msg)
+		}
 	}
 
-	return m, tea.Batch(cmds...)
+	return m, cmd
 }
 
 // View returns main app ui.
@@ -199,12 +193,15 @@ func (m Model) View() tea.View {
 		v.SetContent(m.modal.View(m.width, m.height))
 	} else {
 		switch m.active {
-		case reportList:
-			v.SetContent(m.reportListView.View())
-		case reportDetails:
+		case reportListView:
+			v.SetContent(RenderPane("Reports", m.reportListView.View(), m.width, m.height, true))
+		case reportDetailsView:
 			v.SetContent(m.reportView.View())
 		}
 	}
+
+	v.BackgroundColor = styles.Surface
+	v.ForegroundColor = styles.Text
 
 	return v
 }
@@ -213,7 +210,12 @@ func (m *Model) setWindowSize(w, h int) {
 	m.ready = true
 	m.width = w
 	m.height = h
-	m.reportListView.SetSize(w, h)
+
+	borderSize := 2
+	innerW := w - borderSize
+	innerH := h - borderSize
+
+	m.reportListView.SetSize(innerW, innerH)
 	m.reportView.SetSize(w, h)
 }
 
@@ -225,7 +227,7 @@ func (m *Model) openReport(id uuid.UUID) (tea.Model, tea.Cmd) {
 			return ErrMsg{err: err}
 		}
 
-		m.active = reportDetails
+		m.active = reportDetailsView
 
 		return OpenReportMsg{
 			Report: *r,
@@ -289,8 +291,8 @@ func (m *Model) fetchReport(output []byte) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) focusActiveView() {
-	m.reportListView.SetFocus(m.active == reportList)
-	m.reportView.SetFocus(m.active == reportDetails)
+	m.reportListView.SetFocus(m.active == reportListView)
+	m.reportView.SetFocus(m.active == reportDetailsView)
 }
 
 func (m *Model) closeModal() (tea.Model, tea.Cmd) {

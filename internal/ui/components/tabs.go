@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/wojtek0123/lighthouse-tui/internal/ui/styles"
 )
 
 // Tab represents tabs state, manages tabs, and active and focus state.
@@ -14,8 +15,8 @@ type Tab struct {
 }
 
 var (
-	inactiveStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("248")).Padding(0, 1).Background(lipgloss.Black)
-	activeTabStyle = lipgloss.NewStyle().Foreground(lipgloss.Black).Padding(0, 1).Background(lipgloss.Blue)
+	inactiveStyle  = lipgloss.NewStyle().Foreground(styles.SurfaceMuted).Padding(0, 1).Background(styles.Black)
+	activeTabStyle = lipgloss.NewStyle().Foreground(styles.Black).Padding(0, 1).Background(styles.TextAccent)
 )
 
 // NewTabs creates tab component.

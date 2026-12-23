@@ -3,15 +3,18 @@ package ui
 import (
 	"cmp"
 	"fmt"
+	"image/color"
 	"maps"
 	"slices"
 
 	"charm.land/bubbles/v2/table"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/wojtek0123/lighthouse-tui/internal/report"
 	"github.com/wojtek0123/lighthouse-tui/internal/store"
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/components"
+	"github.com/wojtek0123/lighthouse-tui/internal/ui/styles"
 )
 
 const baseMetricsCount = 5
@@ -58,9 +61,9 @@ type AuditsView struct {
 // NewAuditsView creates result view.
 func NewAuditsView(reportStore *store.ReportStore) *AuditsView {
 	s := table.DefaultStyles()
+	s.Header = s.Header.Foreground(styles.Text)
 	s.Selected = s.Selected.
-		Foreground(lipgloss.BrightWhite).
-		Background(lipgloss.Black).
+		Background(styles.SurfaceAccent).
 		Bold(false)
 
 	return &AuditsView{
@@ -141,7 +144,7 @@ func (v *AuditsView) setCategories(categories []report.Category) {
 	report.SortCategories(categories)
 
 	for _, c := range categories {
-		tabs = append(tabs, c.Title)
+		tabs = append(tabs, fmt.Sprintf("%s %0.f", c.Title, c.Score*100))
 	}
 
 	if len(tabs) == 0 {
@@ -168,8 +171,7 @@ func (v AuditsView) View() string {
 		return lipgloss.Place(
 			v.width, v.height,
 			lipgloss.Center, lipgloss.Center,
-			lipgloss.NewStyle().Foreground(lipgloss.BrightBlack).
-				Render(lipgloss.JoinVertical(lipgloss.Center, "No results", "", "Press 'n' to enter url and measure metrics")),
+			styles.MutedMessageStyles.Render(lipgloss.JoinVertical(lipgloss.Center, "No results", "", "Press 'n' to enter url and measure metrics")),
 		)
 	}
 
@@ -321,22 +323,22 @@ func buildColumns(activeTab report.CategoryID, width int) []table.Column {
 	}
 }
 
-func fg(code, s string) string {
-	return "\x1b[" + code + "m" + s + "\x1b[39m"
+func fg(c color.Color, s string) string {
+	return ansi.Style{}.ForegroundColor(c).String() + s + "\x1b[39m"
 }
 
 func scoreIndicator(s *float64) string {
 	if s == nil {
-		return fg("90", "○") // bright black
+		return fg(styles.TextMuted, "○")
 	}
 
 	switch {
 	case *s >= report.NeedImprovementThreshold:
-		return fg("32", "●") // green
+		return fg(styles.Success, "●")
 	case *s >= report.PoorThreshold:
-		return fg("33", "■") // yellow
+		return fg(styles.Warning, "■")
 	default:
-		return fg("31", "▲") // red
+		return fg(styles.Error, "▲")
 	}
 }
 
@@ -350,7 +352,7 @@ func (v AuditsView) renderMetrics() string {
 	slices.Sort(labels)
 
 	for _, l := range labels {
-		color := lipgloss.Red
+		color := styles.Error
 		m, ok := v.metrics[l]
 
 		if !ok {
@@ -358,15 +360,15 @@ func (v AuditsView) renderMetrics() string {
 		}
 
 		if m.score >= report.NeedImprovementThreshold {
-			color = lipgloss.Green
+			color = styles.Success
 		} else if m.score >= report.PoorThreshold {
-			color = lipgloss.Yellow
+			color = styles.Warning
 		}
 
-		views = append(views, lipgloss.JoinHorizontal(lipgloss.Left, labelStyle.Width(maxLabelW).Render(l), "  ", metricValueStyle.Foreground(color).Render(m.value)))
+		views = append(views, lipgloss.JoinHorizontal(lipgloss.Left, styles.LabelStyles.Width(maxLabelW).Render(l), "  ", metricValueStyle.Foreground(color).Render(m.value)))
 	}
 
-	return lipgloss.NewStyle().Width(v.width).Border(lipgloss.NormalBorder(), false, false, true, false).BorderForeground(lipgloss.BrightBlack).Render(lipgloss.JoinVertical(lipgloss.Left, views...))
+	return styles.BottomBorder.Width(v.width).Render(lipgloss.JoinVertical(lipgloss.Left, views...))
 }
 
 func (v AuditsView) changeAudit() tea.Cmd {
