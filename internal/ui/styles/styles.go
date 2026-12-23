@@ -1,10 +1,11 @@
+// Package styles provides colors and lipgloss styles.
 package styles
 
 import "charm.land/lipgloss/v2"
 
-// kanagawa theme
+// kanagawa theme.
 var (
-	Surface       = lipgloss.Color("#1f1f28")
+	Surface       = lipgloss.Color("#1f1f28") // background color.
 	SurfaceMuted  = lipgloss.Color("#a8a8a8")
 	SurfaceAccent = lipgloss.Color("#223249")
 
@@ -19,8 +20,14 @@ var (
 	Error   = lipgloss.Color("#c34043")
 )
 
+// MutedMessageStyles styles for muted message.
 var MutedMessageStyles = lipgloss.NewStyle().Foreground(TextMuted)
 
+// LabelStyles styles for label in key value pair.
 var LabelStyles = lipgloss.NewStyle().Foreground(TextMuted).MarginRight(2)
+
+// ValueStyles styles for value in key value pair.
 var ValueStyles = lipgloss.NewStyle()
+
+// BottomBorder renders bottom border in text muted color.
 var BottomBorder = lipgloss.NewStyle().Border(lipgloss.NormalBorder(), false, false, true, false).BorderForeground(TextMuted)

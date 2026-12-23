@@ -28,7 +28,7 @@ func NewReportHeader() *ReportHeader {
 }
 
 // Init initializes report header class.
-func (r *ReportHeader) Init(report report.Report, categories []report.Category) {
+func (r *ReportHeader) Init(report report.Report) {
 	labels := []string{
 		"URL", "Fetch time",
 	}

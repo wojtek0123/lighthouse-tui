@@ -132,7 +132,7 @@ func (v *AuditsView) SetReport(r report.Report) {
 	v.groupedAudits = groupAuditsByCategory(categories, r.Audits)
 
 	v.report = &r
-	v.header.Init(r, categories)
+	v.header.Init(r)
 	v.showHeader = true
 
 	v.updateVisibleAudits()

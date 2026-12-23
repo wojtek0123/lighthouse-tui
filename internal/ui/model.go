@@ -189,15 +189,13 @@ func (m Model) View() tea.View {
 		return v
 	}
 
-	if m.showModal {
+	switch m.active {
+	case reportListView:
+		v.SetContent(RenderPane("Reports", m.reportListView.View(), m.width, m.height, true))
+	case reportDetailsView:
+		v.SetContent(m.reportView.View())
+	case modalView:
 		v.SetContent(m.modal.View(m.width, m.height))
-	} else {
-		switch m.active {
-		case reportListView:
-			v.SetContent(RenderPane("Reports", m.reportListView.View(), m.width, m.height, true))
-		case reportDetailsView:
-			v.SetContent(m.reportView.View())
-		}
 	}
 
 	v.BackgroundColor = styles.Surface
