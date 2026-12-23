@@ -17,7 +17,6 @@ import (
 const baseMetricsCount = 5
 
 type metric struct {
-	label string
 	value string
 	score float64
 }
@@ -40,11 +39,10 @@ type AuditsView struct {
 	categories    []report.Category
 	groupedAudits map[report.CategoryID][]report.Audit
 
-	err            error
-	report         *report.Report
-	audits         []report.Audit // audits showed in table
-	metrics        []metric
-	overviewScores []metric
+	err     error
+	report  *report.Report
+	audits  []report.Audit // audits showed in table
+	metrics map[string]metric
 
 	reportStore *store.ReportStore
 
@@ -181,11 +179,8 @@ func (v AuditsView) View() string {
 		metadata := v.header.View()
 		parts = append([]string{metadata}, parts...)
 	}
-	if metrics := v.renderProgressMetrics(v.metrics, min(v.width, 30)); metrics != "" {
+	if metrics := v.renderProgressMetrics(); metrics != "" {
 		parts = append(parts, metrics)
-	}
-	if overviewScore := v.renderProgressMetrics(v.overviewScores, min(v.width, 31)); overviewScore != "" {
-		parts = append(parts, overviewScore)
 	}
 	parts = append(parts, v.table.View())
 
@@ -200,7 +195,7 @@ func (v *AuditsView) updateTableHeight() {
 	tabsH := lipgloss.Height(v.tabs.View())
 
 	if len(v.metrics) > 0 {
-		metricsH = lipgloss.Height(v.renderProgressMetrics(v.metrics, min(v.width, 30)))
+		metricsH = lipgloss.Height(v.renderProgressMetrics())
 	}
 
 	if v.showHeader {
@@ -249,7 +244,7 @@ func (v *AuditsView) updateVisibleAudits() {
 	if category.ID == report.PerformanceCategoryID {
 		defaultMetricsCount = baseMetricsCount
 	}
-	metrics := make([]metric, 0, defaultMetricsCount)
+	metrics := make(map[string]metric, defaultMetricsCount)
 
 	v.metrics = metrics
 	v.table.SetRows(nil)
@@ -261,7 +256,10 @@ func (v *AuditsView) updateVisibleAudits() {
 		group := category.AuditRefs[idx].Group
 
 		if group == "metrics" && a.DisplayValue != nil && a.Score != nil {
-			metrics = append(metrics, metric{label: a.Title, score: *a.Score, value: *a.DisplayValue})
+			metrics[a.Title] = metric{
+				score: *a.Score,
+				value: *a.DisplayValue,
+			}
 		}
 
 		rows = append(rows, v.buildRow(group, a))
@@ -342,29 +340,30 @@ func scoreIndicator(s *float64) string {
 	}
 }
 
-func (v AuditsView) renderProgressMetrics(metrics []metric, w int) string {
-	if len(metrics) == 0 {
+func (v AuditsView) renderProgressMetrics() string {
+	if len(v.metrics) == 0 {
 		return ""
 	}
-	views := make([]string, 0, len(metrics))
-	maxLabelW := 0
+	views := make([]string, 0, len(v.metrics))
+	labels := slices.Collect(maps.Keys(v.metrics))
+	maxLabelW := maxLabelWidth(labels)
+	slices.Sort(labels)
 
-	for _, m := range metrics {
-		if len(m.label) > maxLabelW {
-			maxLabelW = len(m.label)
-		}
-	}
-
-	for _, metric := range metrics {
+	for _, l := range labels {
 		color := lipgloss.Red
+		m, ok := v.metrics[l]
 
-		if metric.score >= report.NeedImprovementThreshold {
+		if !ok {
+			continue
+		}
+
+		if m.score >= report.NeedImprovementThreshold {
 			color = lipgloss.Green
-		} else if metric.score >= report.PoorThreshold {
+		} else if m.score >= report.PoorThreshold {
 			color = lipgloss.Yellow
 		}
 
-		views = append(views, lipgloss.JoinHorizontal(lipgloss.Left, labelStyle.Width(maxLabelW).Render(metric.label), "  ", metricValueStyle.Foreground(color).Render(metric.value)))
+		views = append(views, lipgloss.JoinHorizontal(lipgloss.Left, labelStyle.Width(maxLabelW).Render(l), "  ", metricValueStyle.Foreground(color).Render(m.value)))
 	}
 
 	return lipgloss.NewStyle().Width(v.width).Border(lipgloss.NormalBorder(), false, false, true, false).Render(lipgloss.JoinVertical(lipgloss.Left, views...))
