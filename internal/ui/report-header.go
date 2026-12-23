@@ -10,13 +10,14 @@ import (
 
 var labelStyle = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack).MarginRight(2)
 var metricValueStyle = lipgloss.NewStyle()
-var viewStyle = lipgloss.NewStyle().PaddingBottom(1)
+var viewStyle = lipgloss.NewStyle().Border(lipgloss.NormalBorder(), false, false, true, false)
 
 // ReportHeader represents metadata and summary of a report.
 type ReportHeader struct {
 	labels []string
 	values []string
 
+	width         int
 	maxLabelWidth int
 }
 
@@ -79,5 +80,10 @@ func (r *ReportHeader) View() string {
 		rows = append(rows, lipgloss.JoinHorizontal(lipgloss.Left, labelStyle.Width(r.maxLabelWidth).Render(l), r.values[i]))
 	}
 
-	return viewStyle.Render(lipgloss.JoinVertical(lipgloss.Top, rows...))
+	return viewStyle.Width(r.width).Render(lipgloss.JoinVertical(lipgloss.Top, rows...))
+}
+
+// SetWidth sets width.
+func (r *ReportHeader) SetWidth(w int) {
+	r.width = w
 }

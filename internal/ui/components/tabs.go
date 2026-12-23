@@ -13,6 +13,11 @@ type Tab struct {
 	index int
 }
 
+var (
+	inactiveStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("248")).Padding(0, 1).Background(lipgloss.Black)
+	activeTabStyle = lipgloss.NewStyle().Foreground(lipgloss.Black).Padding(0, 1).Background(lipgloss.Blue)
+)
+
 // NewTabs creates tab component.
 func NewTabs() *Tab {
 	return &Tab{}
@@ -20,10 +25,7 @@ func NewTabs() *Tab {
 
 // View returns tabs view.
 func (t *Tab) View() string {
-	inactiveStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
-	activeTabStyle := lipgloss.NewStyle().Bold(false).Foreground(lipgloss.Color("212"))
-
-	tabs := []string{}
+	tabs := make([]string, 0, len(t.items))
 
 	for i, tab := range t.items {
 		if i == t.index {
@@ -33,7 +35,7 @@ func (t *Tab) View() string {
 		}
 	}
 
-	return lipgloss.JoinHorizontal(lipgloss.Left, "", strings.Join(tabs, " "))
+	return lipgloss.NewStyle().PaddingBottom(1).Render(lipgloss.JoinHorizontal(lipgloss.Left, "", strings.Join(tabs, " ")))
 }
 
 // SetTabs sets available tabs.

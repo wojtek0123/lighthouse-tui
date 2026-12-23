@@ -131,7 +131,7 @@ func RenderPane(header, content string, width, height int, focus bool) string {
 	titleColor := inactiveTitleColor
 	if focus {
 		borderColor = activeBorderColor
-		titleColor = lipgloss.Color("170")
+		titleColor = activeTitleColor
 	}
 
 	const leftDashCount = 3
