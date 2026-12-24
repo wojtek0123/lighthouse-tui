@@ -119,8 +119,8 @@ func (t *Tab) Next() {
 		}
 
 		if len(t.items) > t.end {
-			t.start += 1
-			t.end += 1
+			t.start++
+			t.end++
 			t.active++
 		}
 	} else {
