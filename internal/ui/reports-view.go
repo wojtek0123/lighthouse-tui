@@ -261,7 +261,7 @@ func (v ReportsView) View() string {
 		return lipgloss.Place(v.width, v.height, lipgloss.Center, lipgloss.Center, emptyStateStyle.Render(lipgloss.JoinVertical(lipgloss.Center, "No reports to show", "Press 'n' to generate a new report")))
 	}
 
-	return v.expandableTable.View()
+	return lipgloss.JoinVertical(lipgloss.Left, smallLogo, v.expandableTable.View())
 }
 
 // SetSize sets size of report list view instance.

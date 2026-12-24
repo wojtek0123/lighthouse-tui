@@ -20,3 +20,13 @@ const logo = white + "             ▄█▄\n" +
 	teal + "     ███████████████████\n" +
 	white + "    l i g h t h o u s e" + yellow + " _\n" +
 	dim + "unofficial TUI for Lighthouse" + reset + "\n"
+
+const smallLogo = white + "       ▄█▄\n" +
+	white + "     ▄█████▄\n" +
+	yellow + "  ░▒▓" + white + "█" + yellow + "█████" + white + "█" + yellow + "▓▒░\n" +
+	white + "    █████████\n" +
+	teal + "      █████\n" +
+	white + "     ███████\n" +
+	teal + "   ███████████\n" +
+	white + "   lighthouse" + yellow + "_\n" +
+	dim + "an unofficial TUI" + reset + "\n"
