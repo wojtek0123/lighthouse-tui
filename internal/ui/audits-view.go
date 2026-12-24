@@ -238,7 +238,7 @@ func groupAuditsByCategory(categories []report.Category, audits map[string]repor
 }
 
 func (v *AuditsView) updateVisibleAudits() {
-	category := v.categories[v.tabs.Index()]
+	category := v.categories[v.tabs.Active()]
 	audits := v.groupedAudits[category.ID]
 	rows := make([]table.Row, 0, len(audits))
 
