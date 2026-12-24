@@ -394,6 +394,7 @@ func (v *AuditsView) SetSize(w, h int) {
 	v.width = w
 	v.height = h
 
+	v.tabs.SetWidth(w)
 	v.header.SetWidth(w)
 	v.table.SetWidth(w)
 	v.updateTableHeight()
