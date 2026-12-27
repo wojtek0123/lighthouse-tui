@@ -1,5 +1,7 @@
 package ui
 
+import "runtime/debug"
+
 const (
 	yellow = "\033[38;5;221m"
 	white  = "\033[97m"
@@ -30,3 +32,15 @@ const smallLogo = white + "       ▄█▄\n" +
 	teal + "   ███████████\n" +
 	white + "   lighthouse" + yellow + "_\n" +
 	dim + "an unofficial TUI" + reset + "\n"
+
+var version = ""
+
+func getVersion() string {
+	if version != "" {
+		return version
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
+		return info.Main.Version
+	}
+	return "dev"
+}
