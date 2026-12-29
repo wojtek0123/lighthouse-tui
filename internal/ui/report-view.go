@@ -7,6 +7,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/wojtek0123/lighthouse-tui/internal/store"
+	"github.com/wojtek0123/lighthouse-tui/internal/ui/styles"
 )
 
 const oneColumnThreshold = 120
@@ -41,9 +42,6 @@ func NewReportView(reportStore *store.ReportStore) *ReportView {
 
 // Update keeps report view up-to-date.
 func (v *ReportView) Update(msg tea.Msg) (*ReportView, tea.Cmd) {
-	var cmd tea.Cmd
-	var cmds []tea.Cmd
-
 	switch msg := msg.(type) {
 	case AuditDetailsClosedMsg:
 		v.activeView = listView
@@ -70,17 +68,16 @@ func (v *ReportView) Update(msg tea.Msg) (*ReportView, tea.Cmd) {
 		}
 	}
 
-	if v.activeView == listView {
-		v.list, cmd = v.list.Update(msg)
-		cmds = append(cmds, cmd)
-	}
+	var cmd tea.Cmd
 
-	if v.activeView == detailsView {
+	switch v.activeView {
+	case detailsView:
 		v.details, cmd = v.details.Update(msg)
-		cmds = append(cmds, cmd)
+	case listView:
+		v.list, cmd = v.list.Update(msg)
 	}
 
-	return v, tea.Batch(cmds...)
+	return v, cmd
 }
 
 // View returns layout of report view.
@@ -127,11 +124,11 @@ func RenderPane(header, content string, width, height int, focus bool) string {
 		return ""
 	}
 
-	borderColor := inactiveBorderColor
-	titleColor := inactiveTitleColor
+	borderColor := styles.TextMuted
+	titleColor := styles.TextMuted
 	if focus {
-		borderColor = activeBorderColor
-		titleColor = activeTitleColor
+		borderColor = styles.TextAccent
+		titleColor = styles.TextAccent
 	}
 
 	const leftDashCount = 3
