@@ -15,6 +15,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/wojtek0123/lighthouse-tui/internal/report"
 	"github.com/wojtek0123/lighthouse-tui/internal/report/details"
+	"github.com/wojtek0123/lighthouse-tui/internal/ui/styles"
 )
 
 // FullscreenMsg is a Bubble Tea message dispatched when fullscreen mode has changed.
@@ -48,9 +49,10 @@ type AuditView struct {
 // NewAuditView creates new instance of audit details view.
 func NewAuditView() *AuditView {
 	s := table.DefaultStyles()
+	s.Header = s.Header.Foreground(styles.Text)
 	s.Selected = s.Selected.
-		Foreground(lipgloss.BrightWhite).
-		Background(lipgloss.Black).
+		Foreground(styles.Text).
+		Background(styles.SurfaceAccent).
 		Bold(false)
 
 	vp := viewport.New()
@@ -115,7 +117,7 @@ func (v AuditView) View() string {
 	switch v.viewType {
 	case tableView:
 		if len(v.table.Rows()) == 0 {
-			content = lipgloss.Place(v.width, v.detailsHeight, lipgloss.Center, lipgloss.Center, lipgloss.NewStyle().Foreground(lipgloss.BrightBlack).Render("No items to show"))
+			content = lipgloss.Place(v.width, v.detailsHeight, lipgloss.Center, lipgloss.Center, styles.MutedMessageStyles.Render("No items to show"))
 		} else {
 			content = v.table.View()
 		}
@@ -192,7 +194,7 @@ func (v *AuditView) renderDetails(dd details.Details) {
 	switch d := dd.(type) {
 	case nil:
 
-		v.text = lipgloss.Place(v.width, v.detailsHeight, lipgloss.Center, lipgloss.Center, lipgloss.NewStyle().Foreground(lipgloss.BrightBlack).Render("No details to display"))
+		v.text = lipgloss.Place(v.width, v.detailsHeight, lipgloss.Center, lipgloss.Center, styles.MutedMessageStyles.Render("No details to display"))
 		v.viewType = stringView
 	case *details.Table:
 		v.renderTable(d)
@@ -332,11 +334,10 @@ func (v AuditView) renderSummary() string {
 	rows := make([]string, 0, len(labels))
 
 	for _, l := range labels {
-		rows = append(rows, lipgloss.JoinHorizontal(lipgloss.Left, labelStyle.Width(maxWidth).Render(l), metricValueStyle.Width(v.width-maxWidth-1-2).Render(summary[l])))
+		rows = append(rows, lipgloss.JoinHorizontal(lipgloss.Left, styles.LabelStyles.Width(maxWidth).Render(l), metricValueStyle.Width(v.width-maxWidth).Render(summary[l])))
 	}
 
-	// return viewStyle.Render(lipgloss.JoinVertical(lipgloss.Top, rows...))
-	return lipgloss.NewStyle().Border(lipgloss.NormalBorder(), false, false, true).Render(lipgloss.JoinVertical(lipgloss.Top, rows...))
+	return lipgloss.NewStyle().Border(lipgloss.NormalBorder(), false, false, true).BorderForeground(styles.TextMuted).Render(lipgloss.JoinVertical(lipgloss.Top, rows...))
 }
 
 func formatCell(v details.ItemValue, vt details.ItemValueType) string {

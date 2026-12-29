@@ -12,6 +12,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/wojtek0123/lighthouse-tui/internal/store"
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/components"
+	"github.com/wojtek0123/lighthouse-tui/internal/ui/styles"
 )
 
 var (
@@ -276,7 +277,7 @@ func (v *ReportsView) updateTableHeaders(width int) {
 // View renders ReportListView layout.
 func (v ReportsView) View() string {
 	if len(v.expandableTable.Rows()) == 0 {
-		return lipgloss.Place(v.width, v.height, lipgloss.Center, lipgloss.Center, emptyStateStyle.Render(lipgloss.JoinVertical(lipgloss.Center, "No reports to show", "Press 'n' to generate a new report")))
+		return lipgloss.Place(v.width, v.height, lipgloss.Center, lipgloss.Center, styles.MutedMessageStyles.Render(lipgloss.JoinVertical(lipgloss.Center, "No reports to show", "Press 'n' to generate a new report")))
 	}
 
 	return lipgloss.JoinVertical(lipgloss.Left, smallLogo, v.expandableTable.View())
@@ -333,11 +334,15 @@ func field(label, value string, width int) {
 
 // SetSize sets size of report list view instance.
 func (v *ReportsView) SetSize(w, h int) {
-	v.expandableTable.SetWidth(w)
-	v.expandableTable.SetHeight(h)
-	v.updateTableHeaders(w)
 	v.width = w
 	v.height = h
+
+	border := 2
+	innerW := w - border
+	innerH := h - border
+	v.expandableTable.SetWidth(innerW)
+	v.expandableTable.SetHeight(innerH)
+	v.updateTableHeaders(innerW)
 }
 
 // SetFocus sets if report list view is focus or not.
