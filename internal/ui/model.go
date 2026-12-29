@@ -64,8 +64,7 @@ type Model struct {
 	reportsStore   *store.ReportStore
 	summariesStore *store.SummaryStore
 
-	showModal bool
-	cmd       *runningCmd
+	cmd *runningCmd
 
 	active focusView
 	ready  bool
@@ -90,6 +89,14 @@ func InitialModel(sStore *store.SummaryStore, rStore *store.ReportStore) (Model,
 
 // Init returns tea.Cmd to keep up to date others views.
 func (m Model) Init() tea.Cmd {
+	return tea.Batch(
+		m.loadSummaries(),
+		GetLighthouseVersion(),
+		GetChromeVersion(),
+	)
+}
+
+func (m Model) loadSummaries() tea.Cmd {
 	summaries, err := m.summariesStore.List()
 
 	if err != nil {
@@ -113,17 +120,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "n":
-			m.showModal = true
+			if m.reportListView.ChromeVersion() == "" || m.reportListView.LhVersion() == "" {
+				return m, nil
+			}
+
+			m.active = modalView
 			return m, nil
 		case "ctrl+c", "q":
 			return m, tea.Quit
 		case escKey:
-			// TODO: when cmd is running user cannot leave details.
-			if m.showModal {
+			if m.active == modalView {
 				return m.closeModal()
-			} else if m.cmd != nil {
-				return m.stopRunning()
 			}
+			// else if m.cmd != nil {
+			// 	return m.stopRunning()
+			// }
 		}
 	case CloseModalMsg:
 		return m.closeModal()
@@ -294,7 +305,7 @@ func (m *Model) focusActiveView() {
 }
 
 func (m *Model) closeModal() (tea.Model, tea.Cmd) {
-	m.showModal = false
+	m.active = reportListView
 
 	return m, nil
 }

@@ -4,6 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os/exec"
+	"regexp"
+	"runtime"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"uuid"
@@ -22,11 +26,11 @@ var (
 		"lighthouseVersion": "Lighthouse version",
 	}
 	lhLabel = map[string]string{
-		"accessibility":   "a11y",
-		"performance":     "perf",
-		"seo":             "SEO",
-		"bestPractices":   "bp",
-		"agenticBrowsing": "agentic",
+		"accessibility":   "Avg a11y",
+		"performance":     "Avg perf",
+		"seo":             "Avg SEO",
+		"bestPractices":   "Avg bp",
+		"agenticBrowsing": "Avg agentic",
 	}
 	statsLabel = map[string]string{
 		"hosts":   "Hosts",
@@ -34,6 +38,20 @@ var (
 	}
 )
 var emptyStateStyle = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack)
+
+// LighthouseVersionMsg is a Bubble tea message dispatched when lighthouse version is fetched.
+type LighthouseVersionMsg struct {
+	version string
+	err     error
+}
+
+// LighthouseVersionMsg is a Bubble tea message dispatched when lighthouse version is fetched.
+type ChromeVersionMsg struct {
+	version string
+	err     error
+}
+
+// LighthouseVersionMsg is a Bubble tea message dispatched when lighthouse version is fetched.
 
 // ReportSelectedMsg is a Bubble tea message dispatched when report is selected.
 type ReportSelectedMsg struct {
@@ -65,8 +83,21 @@ type ReportsView struct {
 	summaryStore *store.SummaryStore
 	reportStore  *store.ReportStore
 
+	visibleHeader bool
 	focused       bool
 	width, height int
+
+	lhVersion     string
+	chromeVersion string
+
+	totalHosts   int
+	totalReports int
+
+	a11y    float64
+	perf    float64
+	bp      float64
+	seo     float64
+	agentic float64
 }
 
 // NewReportsView creates new instance of ReportListView.
@@ -77,6 +108,7 @@ func NewReportsView(summaryStore *store.SummaryStore, reportStore *store.ReportS
 		focused:         false,
 		summaryStore:    summaryStore,
 		reportStore:     reportStore,
+		visibleHeader:   true,
 	}
 }
 
@@ -93,7 +125,17 @@ func (v *ReportsView) Update(msg tea.Msg) (*ReportsView, tea.Cmd) {
 			return v.deleteRow()
 		case enterKey:
 			return v.selectReport()
+		case "h":
+			v.visibleHeader = !v.visibleHeader
+			v.calculateTableHeight()
+			return v, nil
 		}
+	case LighthouseVersionMsg:
+		v.lhVersion = msg.version
+		return v, nil
+	case ChromeVersionMsg:
+		v.chromeVersion = msg.version
+		return v, nil
 	case HostnameDeletedMsg:
 		if msg.IsAllDeleted {
 			delete(v.grouped, msg.Hostname)
@@ -104,20 +146,24 @@ func (v *ReportsView) Update(msg tea.Msg) (*ReportsView, tea.Cmd) {
 		}
 
 		v.updateTableRows()
+		v.calculateLhStats()
 
 		return v, nil
 	case ReportDeletedMsg:
 		v.omitSummary(msg.Hostname, msg.ID)
 		v.updateTableRows()
+		v.calculateLhStats()
 
 		return v, nil
 
 	case SummariesLoadedMsg:
 		v.grouped = msg.summaries.GroupByHostname()
 		v.updateTableRows()
+		v.calculateLhStats()
 		return v, nil
 	case SummaryInsertedMsg:
 		v.insertSummary(msg.summary)
+		v.calculateLhStats()
 		return v, nil
 	}
 
@@ -125,6 +171,16 @@ func (v *ReportsView) Update(msg tea.Msg) (*ReportsView, tea.Cmd) {
 	v.expandableTable, cmd = v.expandableTable.Update(msg)
 
 	return v, cmd
+}
+
+// LhVersion returns lighthouse cli version.
+func (v ReportsView) LhVersion() string {
+	return v.lhVersion
+}
+
+// ChromeVersion returns chrome or chromium version.
+func (v ReportsView) ChromeVersion() string {
+	return v.chromeVersion
 }
 
 func (v *ReportsView) insertSummary(s store.Summary) {
@@ -280,34 +336,29 @@ func (v ReportsView) View() string {
 		return lipgloss.Place(v.width, v.height, lipgloss.Center, lipgloss.Center, styles.MutedMessageStyles.Render(lipgloss.JoinVertical(lipgloss.Center, "No reports to show", "Press 'n' to generate a new report")))
 	}
 
-	return lipgloss.JoinVertical(lipgloss.Left, smallLogo, v.expandableTable.View())
-}
-
-func (v ReportsView) renderHeader() string {
-	// total hosts, reports
-	// average stats
-	// - accessibility, perf, seo, best parctises, agentic
-	// version, lighthouse version, chrome version,
-	// logo
-
-	// 4 columns view
-
-	if v.grouped == nil {
-		return ""
+	if v.visibleHeader {
+		return lipgloss.JoinVertical(lipgloss.Left, v.renderHeader(), v.expandableTable.View())
 	}
 
-	reports := slices.Collect(maps.Values(v.grouped))
+	return v.expandableTable.View()
+}
 
-	// hostsCount := len(slices.Collect(maps.Keys(v.grouped)))
-	// reportCount := len(reports)
+func (v *ReportsView) calculateLhStats() {
+	if v.grouped == nil {
+		return
+	}
 
+	totalHosts := len(slices.Collect(maps.Keys(v.grouped)))
+
+	totalReports := 0
 	a11y := 0
 	perf := 0
 	seo := 0
 	bp := 0
 	agentic := 0
 
-	for _, rs := range reports {
+	for _, rs := range v.grouped {
+		totalReports += len(rs)
 		for _, r := range rs {
 			a11y += r.Scores.Accessibility
 			perf += r.Scores.Performance
@@ -317,19 +368,92 @@ func (v ReportsView) renderHeader() string {
 		}
 	}
 
-	genericWidth := maxLabelWidth(slices.Collect(maps.Values(genericLabel)))
-	lhWidth := maxLabelWidth(slices.Collect(maps.Values(lhLabel)))
-	statsWidth := maxLabelWidth(slices.Collect(maps.Values(statsLabel)))
-
-	genericView := lipgloss.JoinVertical(lipgloss.Left, lipgloss.JoinHorizontal(lipgloss.Left, genericLabel[""]))
-
-	return lipgloss.JoinHorizontal(
-		lipgloss.Left,
-	)
+	v.totalHosts = totalHosts
+	v.totalReports = totalReports
+	v.perf = float64(perf) / float64(totalReports)
+	v.a11y = float64(a11y) / float64(totalReports)
+	v.bp = float64(bp) / float64(totalReports)
+	v.seo = float64(seo) / float64(totalReports)
+	v.agentic = float64(agentic) / float64(totalReports)
 }
 
-func field(label, value string, width int) {
-	// return lipgloss.JoinHorizontal(lipgloss.Left, labelStyle.Width(width).Render(label), metricValueStyle
+func (v ReportsView) renderHeader() string {
+	if v.grouped == nil {
+		return ""
+	}
+
+	w := v.width - lipgloss.Width(smallLogo)
+	genericWidth := w / 3
+	lhWidth := w / 3
+	countsWidth := w - genericWidth - lhWidth
+
+	return styles.BottomBorder.Render(lipgloss.JoinHorizontal(
+		lipgloss.Left,
+		v.renderGenericInfo(genericWidth),
+		v.renderLhScores(lhWidth),
+		v.renderReportCounts(countsWidth),
+		smallLogo,
+	))
+}
+
+func (v ReportsView) renderReportCounts(w int) string {
+	statsWidth := maxLabelWidth(slices.Collect(maps.Values(statsLabel)))
+
+	return lipgloss.NewStyle().Width(w).Render(lipgloss.JoinVertical(
+		lipgloss.Left,
+		field(statsLabel["hosts"], strconv.Itoa(v.totalHosts), statsWidth),
+		field(statsLabel["reports"], strconv.Itoa(v.totalReports), statsWidth),
+	))
+}
+
+func (v ReportsView) renderLhScores(w int) string {
+	lhWidth := maxLabelWidth(slices.Collect(maps.Values(lhLabel)))
+
+	return lipgloss.NewStyle().Width(w).Render(lipgloss.JoinVertical(
+		lipgloss.Left,
+		field(lhLabel["performance"], fmt.Sprintf("%.2f", v.perf), lhWidth),
+		field(lhLabel["accessibility"], fmt.Sprintf("%.2f", v.a11y), lhWidth),
+		field(lhLabel["bestPractices"], fmt.Sprintf("%.2f", v.bp), lhWidth),
+		field(lhLabel["seo"], fmt.Sprintf("%.2f", v.seo), lhWidth),
+		field(lhLabel["agenticBrowsing"], fmt.Sprintf("%.2f", v.agentic), lhWidth),
+	))
+}
+
+func (v ReportsView) renderGenericInfo(w int) string {
+	genericWidth := maxLabelWidth(slices.Collect(maps.Values(genericLabel)))
+
+	lh := v.lhVersion
+	if lh == "" {
+		lh = lipgloss.NewStyle().Foreground(styles.Error).Render("Not installed")
+	}
+
+	chrome := v.chromeVersion
+	if chrome == "" {
+		chrome = lipgloss.NewStyle().Foreground(styles.Error).Render("Not installed")
+	}
+
+	return lipgloss.NewStyle().Width(w).Render(lipgloss.JoinVertical(
+		lipgloss.Left,
+		field(genericLabel["version"], getVersion(), genericWidth),
+		field(genericLabel["chromeVersion"], chrome, genericWidth),
+		field(genericLabel["lighthouseVersion"], lh, genericWidth),
+	))
+
+}
+
+func field(label, value string, width int) string {
+	return lipgloss.JoinHorizontal(lipgloss.Left, styles.LabelStyles.Width(width).Render(label), styles.ValueStyles.Render(value))
+}
+
+func (v *ReportsView) calculateTableHeight() {
+	headerHeight := 0
+	border := 2
+
+	if v.visibleHeader {
+		headerHeight = lipgloss.Height(v.renderHeader())
+	}
+
+	v.expandableTable.SetWidth(v.height - border - headerHeight)
 }
 
 // SetSize sets size of report list view instance.
@@ -339,10 +463,9 @@ func (v *ReportsView) SetSize(w, h int) {
 
 	border := 2
 	innerW := w - border
-	innerH := h - border
 	v.expandableTable.SetWidth(innerW)
-	v.expandableTable.SetHeight(innerH)
 	v.updateTableHeaders(innerW)
+	v.calculateTableHeight()
 }
 
 // SetFocus sets if report list view is focus or not.
@@ -397,7 +520,75 @@ func (v *ReportsView) deleteRow() (*ReportsView, tea.Cmd) {
 		ids = append(ids, s.ID)
 	}
 
+	v.calculateLhStats()
 	return v, v.deleteHostname(hostname, ids)
+}
+
+func GetLighthouseVersion() tea.Cmd {
+	return func() tea.Msg {
+		data, _ := exec.Command("lighthouse", "--version").Output()
+
+		return LighthouseVersionMsg{
+			version: string(data),
+		}
+	}
+}
+
+func GetChromeVersion() tea.Cmd {
+	return func() tea.Msg {
+		ver, err := chromeVersion()
+
+		return ChromeVersionMsg{
+			version: ver,
+			err:     err,
+		}
+	}
+}
+
+func chromeVersion() (string, error) {
+	var cmds [][]string
+
+	switch runtime.GOOS {
+	case "windows":
+		for _, root := range []string{"HKCU", "HKLM", `HKLM\Software\WOW6432Node`} {
+			key := root + `\Software\Google\Chrome\BLBeacon`
+			if root == `HKLM\Software\WOW6432Node` {
+				key = root + `\Google\Chrome\BLBeacon`
+			}
+			cmds = append(cmds, []string{"reg", "query", key, "/v", "version"})
+		}
+	case "darwin":
+		cmds = [][]string{{"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "--version"}}
+	default: // Linux
+		cmds = [][]string{
+			{"google-chrome", "--version"},
+			{"google-chrome-stable", "--version"},
+			{"chromium", "--version"},
+			{"chromium-browser", "--version"},
+		}
+	}
+
+	re := regexp.MustCompile(`\d+\.\d+\.\d+\.\d+`)
+	for _, c := range cmds {
+		out, err := exec.Command(c[0], c[1:]...).Output()
+		if err != nil {
+			continue
+		}
+		if v := re.FindString(string(out)); v != "" {
+			return v, nil
+		}
+	}
+	return "", fmt.Errorf("chrome not found")
+}
+
+func getVersion() string {
+	if version != "" {
+		return version
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
+		return info.Main.Version
+	}
+	return "dev"
 }
 
 // func timeAgo(t time.Time) string {
