@@ -14,6 +14,24 @@ import (
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/components"
 )
 
+var (
+	genericLabel = map[string]string{
+		"version":           "Version",
+		"chromeVersion":     "Chrome version",
+		"lighthouseVersion": "Lighthouse version",
+	}
+	lhLabel = map[string]string{
+		"accessibility":   "a11y",
+		"performance":     "perf",
+		"seo":             "SEO",
+		"bestPractices":   "bp",
+		"agenticBrowsing": "agentic",
+	}
+	statsLabel = map[string]string{
+		"hosts":   "Hosts",
+		"reports": "Reports",
+	}
+)
 var emptyStateStyle = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack)
 
 // ReportSelectedMsg is a Bubble tea message dispatched when report is selected.
@@ -262,6 +280,55 @@ func (v ReportsView) View() string {
 	}
 
 	return lipgloss.JoinVertical(lipgloss.Left, smallLogo, v.expandableTable.View())
+}
+
+func (v ReportsView) renderHeader() string {
+	// total hosts, reports
+	// average stats
+	// - accessibility, perf, seo, best parctises, agentic
+	// version, lighthouse version, chrome version,
+	// logo
+
+	// 4 columns view
+
+	if v.grouped == nil {
+		return ""
+	}
+
+	reports := slices.Collect(maps.Values(v.grouped))
+
+	// hostsCount := len(slices.Collect(maps.Keys(v.grouped)))
+	// reportCount := len(reports)
+
+	a11y := 0
+	perf := 0
+	seo := 0
+	bp := 0
+	agentic := 0
+
+	for _, rs := range reports {
+		for _, r := range rs {
+			a11y += r.Scores.Accessibility
+			perf += r.Scores.Performance
+			bp += r.Scores.BestPractices
+			seo += r.Scores.SEO
+			agentic += r.Scores.AgenticBrowsing
+		}
+	}
+
+	genericWidth := maxLabelWidth(slices.Collect(maps.Values(genericLabel)))
+	lhWidth := maxLabelWidth(slices.Collect(maps.Values(lhLabel)))
+	statsWidth := maxLabelWidth(slices.Collect(maps.Values(statsLabel)))
+
+	genericView := lipgloss.JoinVertical(lipgloss.Left, lipgloss.JoinHorizontal(lipgloss.Left, genericLabel[""]))
+
+	return lipgloss.JoinHorizontal(
+		lipgloss.Left,
+	)
+}
+
+func field(label, value string, width int) {
+	// return lipgloss.JoinHorizontal(lipgloss.Left, labelStyle.Width(width).Render(label), metricValueStyle
 }
 
 // SetSize sets size of report list view instance.
