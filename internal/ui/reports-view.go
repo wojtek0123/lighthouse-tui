@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -18,6 +19,8 @@ import (
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/components"
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/styles"
 )
+
+const versionFlag = "--version"
 
 var (
 	genericLabel = map[string]string{
@@ -37,18 +40,15 @@ var (
 		"reports": "Reports",
 	}
 )
-var emptyStateStyle = lipgloss.NewStyle().Foreground(lipgloss.BrightBlack)
 
 // LighthouseVersionMsg is a Bubble tea message dispatched when lighthouse version is fetched.
 type LighthouseVersionMsg struct {
 	version string
-	err     error
 }
 
-// LighthouseVersionMsg is a Bubble tea message dispatched when lighthouse version is fetched.
+// ChromeVersionMsg is a Bubble tea message dispatched when chrome version is fetched.
 type ChromeVersionMsg struct {
 	version string
-	err     error
 }
 
 // LighthouseVersionMsg is a Bubble tea message dispatched when lighthouse version is fetched.
@@ -109,6 +109,8 @@ func NewReportsView(summaryStore *store.SummaryStore, reportStore *store.ReportS
 		summaryStore:    summaryStore,
 		reportStore:     reportStore,
 		visibleHeader:   true,
+		chromeVersion:   "Checking...",
+		lhVersion:       "Checking...",
 	}
 }
 
@@ -332,15 +334,17 @@ func (v *ReportsView) updateTableHeaders(width int) {
 
 // View renders ReportListView layout.
 func (v ReportsView) View() string {
-	if len(v.expandableTable.Rows()) == 0 {
-		return lipgloss.Place(v.width, v.height, lipgloss.Center, lipgloss.Center, styles.MutedMessageStyles.Render(lipgloss.JoinVertical(lipgloss.Center, "No reports to show", "Press 'n' to generate a new report")))
-	}
+	header := ""
 
 	if v.visibleHeader {
-		return lipgloss.JoinVertical(lipgloss.Left, v.renderHeader(), v.expandableTable.View())
+		header = v.renderHeader()
 	}
 
-	return v.expandableTable.View()
+	if len(v.expandableTable.Rows()) == 0 {
+		return lipgloss.JoinVertical(lipgloss.Left, header, lipgloss.Place(v.width, v.height, lipgloss.Center, lipgloss.Center, styles.MutedMessageStyles.Render(lipgloss.JoinVertical(lipgloss.Center, "No reports to show", "Press 'n' to generate a new report"))))
+	}
+
+	return lipgloss.JoinVertical(lipgloss.Left, header, v.expandableTable.View())
 }
 
 func (v *ReportsView) calculateLhStats() {
@@ -351,6 +355,11 @@ func (v *ReportsView) calculateLhStats() {
 	totalHosts := len(slices.Collect(maps.Keys(v.grouped)))
 
 	totalReports := 0
+
+	if totalReports == 0 {
+		return
+	}
+
 	a11y := 0
 	perf := 0
 	seo := 0
@@ -382,7 +391,7 @@ func (v ReportsView) renderHeader() string {
 		return ""
 	}
 
-	w := v.width - lipgloss.Width(smallLogo)
+	w := v.width - lipgloss.Width(SmallLogo)
 	genericWidth := w / 3
 	lhWidth := w / 3
 	countsWidth := w - genericWidth - lhWidth
@@ -392,7 +401,7 @@ func (v ReportsView) renderHeader() string {
 		v.renderGenericInfo(genericWidth),
 		v.renderLhScores(lhWidth),
 		v.renderReportCounts(countsWidth),
-		smallLogo,
+		SmallLogo,
 	))
 }
 
@@ -438,7 +447,6 @@ func (v ReportsView) renderGenericInfo(w int) string {
 		field(genericLabel["chromeVersion"], chrome, genericWidth),
 		field(genericLabel["lighthouseVersion"], lh, genericWidth),
 	))
-
 }
 
 func field(label, value string, width int) string {
@@ -524,9 +532,12 @@ func (v *ReportsView) deleteRow() (*ReportsView, tea.Cmd) {
 	return v, v.deleteHostname(hostname, ids)
 }
 
+// GetLighthouseVersion creates goroutine to fetch lighthouse version.
 func GetLighthouseVersion() tea.Cmd {
+	cmd := context.Background()
+
 	return func() tea.Msg {
-		data, _ := exec.Command("lighthouse", "--version").Output()
+		data, _ := exec.CommandContext(cmd, "lighthouse", versionFlag).Output()
 
 		return LighthouseVersionMsg{
 			version: string(data),
@@ -534,18 +545,20 @@ func GetLighthouseVersion() tea.Cmd {
 	}
 }
 
+// GetChromeVersion creates goroutine to fetch chrome version.
 func GetChromeVersion() tea.Cmd {
+	cmd := context.Background()
+
 	return func() tea.Msg {
-		ver, err := chromeVersion()
+		ver, _ := chromeVersion(cmd)
 
 		return ChromeVersionMsg{
 			version: ver,
-			err:     err,
 		}
 	}
 }
 
-func chromeVersion() (string, error) {
+func chromeVersion(ctx context.Context) (string, error) {
 	var cmds [][]string
 
 	switch runtime.GOOS {
@@ -558,19 +571,19 @@ func chromeVersion() (string, error) {
 			cmds = append(cmds, []string{"reg", "query", key, "/v", "version"})
 		}
 	case "darwin":
-		cmds = [][]string{{"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "--version"}}
+		cmds = [][]string{{"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", versionFlag}}
 	default: // Linux
 		cmds = [][]string{
-			{"google-chrome", "--version"},
-			{"google-chrome-stable", "--version"},
-			{"chromium", "--version"},
-			{"chromium-browser", "--version"},
+			{"google-chrome", versionFlag},
+			{"google-chrome-stable", versionFlag},
+			{"chromium", versionFlag},
+			{"chromium-browser", versionFlag},
 		}
 	}
 
 	re := regexp.MustCompile(`\d+\.\d+\.\d+\.\d+`)
 	for _, c := range cmds {
-		out, err := exec.Command(c[0], c[1:]...).Output()
+		out, err := exec.CommandContext(ctx, c[0], c[1:]...).Output() //nolint:gosec // G204: commands and args are hardcoded above
 		if err != nil {
 			continue
 		}

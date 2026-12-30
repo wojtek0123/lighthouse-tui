@@ -244,14 +244,14 @@ func (m *Model) openReport(id uuid.UUID) (tea.Model, tea.Cmd) {
 	}
 }
 
-func (m *Model) stopRunning() (tea.Model, tea.Cmd) {
-	if m.cmd != nil {
-		m.cmd.cancel()
-		m.cmd = nil
-	}
-
-	return m, nil
-}
+// func (m *Model) stopRunning() (tea.Model, tea.Cmd) {
+// 	if m.cmd != nil {
+// 		m.cmd.cancel()
+// 		m.cmd = nil
+// 	}
+//
+// 	return m, nil
+// }
 
 // TODO: parse report in  goroutine using tea.Cmd.
 func (m *Model) fetchReport(output []byte) (tea.Model, tea.Cmd) {

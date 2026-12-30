@@ -26,7 +26,7 @@ func (m Modal) Update() (Modal, tea.Cmd) {
 
 // View renders modal content.
 func (m Modal) View(width, height int) tea.View {
-	background := lipgloss.NewStyle().Background(styles.Black).Padding(1, 2)
+	background := lipgloss.NewStyle().Background(styles.Surface).Padding(1, 2)
 
 	return tea.NewView(lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, background.Render("MODAL")))
 }
