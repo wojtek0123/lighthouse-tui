@@ -584,7 +584,7 @@ func chromeVersion(ctx context.Context) (string, error) {
 
 	re := regexp.MustCompile(`\d+\.\d+\.\d+\.\d+`)
 	for _, c := range cmds {
-		out, err := exec.CommandContext(ctx, c[0], c[1:]...).Output() //nolint:gosec // G204: commands and args are hardcoded above
+		out, err := exec.CommandContext(ctx, c[0], c[1:]...).Output() // #nosec G204 //nolint:gosec -- commands and args are hardcoded above
 		if err != nil {
 			continue
 		}
