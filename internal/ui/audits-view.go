@@ -312,14 +312,14 @@ func buildColumns(activeTab report.CategoryID, width int) []table.Column {
 			{Title: "", Width: 1},
 			{Title: "Savings", Width: 26},
 			{Title: "Category", Width: 30},
-			{Title: "Name", Width: width - 67},
+			{Title: "Title", Width: width - 67},
 		}
 	}
 
 	return []table.Column{
 		{Title: "", Width: 1},
 		{Title: "Category", Width: 30},
-		{Title: "Name", Width: width - 39},
+		{Title: "Title", Width: width - 39},
 	}
 }
 

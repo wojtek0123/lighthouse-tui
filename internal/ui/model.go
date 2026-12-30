@@ -114,8 +114,6 @@ func (m Model) loadSummaries() tea.Cmd {
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 
-	m.focusActiveView()
-
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
@@ -297,11 +295,6 @@ func (m *Model) fetchReport(output []byte) (tea.Model, tea.Cmd) {
 
 	// TODO: config option: open_after_run = auto | ask | never
 	return m, insertSummary(summary)
-}
-
-func (m *Model) focusActiveView() {
-	m.reportListView.SetFocus(m.active == reportListView)
-	m.reportView.SetFocus(m.active == reportDetailsView)
 }
 
 func (m *Model) closeModal() (tea.Model, tea.Cmd) {

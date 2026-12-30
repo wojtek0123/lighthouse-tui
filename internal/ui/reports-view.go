@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"maps"
 	"os/exec"
 	"regexp"
@@ -51,8 +52,6 @@ type ChromeVersionMsg struct {
 	version string
 }
 
-// LighthouseVersionMsg is a Bubble tea message dispatched when lighthouse version is fetched.
-
 // ReportSelectedMsg is a Bubble tea message dispatched when report is selected.
 type ReportSelectedMsg struct {
 	ID uuid.UUID
@@ -84,9 +83,9 @@ type ReportsView struct {
 	reportStore  *store.ReportStore
 
 	visibleHeader bool
-	focused       bool
 	width, height int
 
+	version       string
 	lhVersion     string
 	chromeVersion string
 
@@ -105,10 +104,10 @@ func NewReportsView(summaryStore *store.SummaryStore, reportStore *store.ReportS
 	return &ReportsView{
 		expandableTable: components.NewExpandableTable(),
 		grouped:         store.NewGroupedSummaries(),
-		focused:         false,
 		summaryStore:    summaryStore,
 		reportStore:     reportStore,
 		visibleHeader:   true,
+		version:         getVersion(),
 		chromeVersion:   "Checking...",
 		lhVersion:       "Checking...",
 	}
@@ -116,10 +115,6 @@ func NewReportsView(summaryStore *store.SummaryStore, reportStore *store.ReportS
 
 // Update states of the ReportListView.
 func (v *ReportsView) Update(msg tea.Msg) (*ReportsView, tea.Cmd) {
-	if !v.focused {
-		return v, nil
-	}
-
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
@@ -152,12 +147,10 @@ func (v *ReportsView) Update(msg tea.Msg) (*ReportsView, tea.Cmd) {
 
 		return v, nil
 	case ReportDeletedMsg:
+		log.Printf("DELTED host: %s, id: %s", msg.Hostname, msg.ID)
 		v.omitSummary(msg.Hostname, msg.ID)
-		v.updateTableRows()
 		v.calculateLhStats()
-
 		return v, nil
-
 	case SummariesLoadedMsg:
 		v.grouped = msg.summaries.GroupByHostname()
 		v.updateTableRows()
@@ -250,6 +243,10 @@ func (v *ReportsView) omitSummary(hostname string, id uuid.UUID) {
 	if len(v.grouped[hostname]) == 0 {
 		delete(v.grouped, hostname)
 	}
+
+	log.Printf("%v", v.grouped)
+
+	v.updateTableRows()
 }
 
 func (v *ReportsView) updateTableRows() {
@@ -334,17 +331,21 @@ func (v *ReportsView) updateTableHeaders(width int) {
 
 // View renders ReportListView layout.
 func (v ReportsView) View() string {
-	header := ""
+	if len(v.expandableTable.Rows()) == 0 {
+		message := lipgloss.Place(v.width, v.height, lipgloss.Center, lipgloss.Center, styles.MutedMessageStyles.Render(lipgloss.JoinVertical(lipgloss.Center, "No reports to show", "Press 'n' to generate a new report")))
+
+		if v.visibleHeader {
+			return lipgloss.JoinVertical(lipgloss.Top, v.renderHeader(), message)
+		}
+
+		return message
+	}
 
 	if v.visibleHeader {
-		header = v.renderHeader()
+		return lipgloss.JoinVertical(lipgloss.Left, v.renderHeader(), v.expandableTable.View())
 	}
 
-	if len(v.expandableTable.Rows()) == 0 {
-		return lipgloss.JoinVertical(lipgloss.Left, header, lipgloss.Place(v.width, v.height, lipgloss.Center, lipgloss.Center, styles.MutedMessageStyles.Render(lipgloss.JoinVertical(lipgloss.Center, "No reports to show", "Press 'n' to generate a new report"))))
-	}
-
-	return lipgloss.JoinVertical(lipgloss.Left, header, v.expandableTable.View())
+	return v.expandableTable.View()
 }
 
 func (v *ReportsView) calculateLhStats() {
@@ -353,13 +354,7 @@ func (v *ReportsView) calculateLhStats() {
 	}
 
 	totalHosts := len(slices.Collect(maps.Keys(v.grouped)))
-
 	totalReports := 0
-
-	if totalReports == 0 {
-		return
-	}
-
 	a11y := 0
 	perf := 0
 	seo := 0
@@ -375,6 +370,17 @@ func (v *ReportsView) calculateLhStats() {
 			seo += r.Scores.SEO
 			agentic += r.Scores.AgenticBrowsing
 		}
+	}
+
+	if totalReports == 0 {
+		v.totalHosts = totalHosts
+		v.totalReports = totalReports
+		v.perf = 0
+		v.a11y = 0
+		v.bp = 0
+		v.seo = 0
+		v.agentic = 0
+		return
 	}
 
 	v.totalHosts = totalHosts
@@ -443,7 +449,7 @@ func (v ReportsView) renderGenericInfo(w int) string {
 
 	return lipgloss.NewStyle().Width(w).Render(lipgloss.JoinVertical(
 		lipgloss.Left,
-		field(genericLabel["version"], getVersion(), genericWidth),
+		field(genericLabel["version"], v.version, genericWidth),
 		field(genericLabel["chromeVersion"], chrome, genericWidth),
 		field(genericLabel["lighthouseVersion"], lh, genericWidth),
 	))
@@ -474,11 +480,6 @@ func (v *ReportsView) SetSize(w, h int) {
 	v.expandableTable.SetWidth(innerW)
 	v.updateTableHeaders(innerW)
 	v.calculateTableHeight()
-}
-
-// SetFocus sets if report list view is focus or not.
-func (v *ReportsView) SetFocus(f bool) {
-	v.focused = f
 }
 
 func (v *ReportsView) selectReport() (*ReportsView, tea.Cmd) {
@@ -595,9 +596,6 @@ func chromeVersion(ctx context.Context) (string, error) {
 }
 
 func getVersion() string {
-	if version != "" {
-		return version
-	}
 	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
 		return info.Main.Version
 	}

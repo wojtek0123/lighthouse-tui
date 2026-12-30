@@ -195,6 +195,8 @@ func (t *ExpandableTable) SetHeaders(h []TableHeader) {
 // SetRows sets available rows in the table.
 func (t *ExpandableTable) SetRows(r []TableRow) {
 	t.rows = make([]*TableRow, 0, len(r))
+	t.flatten = make([]FlattenRow, 0)
+	t.visible = make([]*FlattenRow, 0, t.height)
 
 	if len(r) == 0 {
 		return
@@ -215,6 +217,10 @@ func (t *ExpandableTable) SetRows(r []TableRow) {
 
 // Toggle expands/collapses parent row.
 func (t *ExpandableTable) Toggle(i int) {
+	if len(t.visible) == 0 {
+		return
+	}
+
 	r := t.visible[i]
 
 	if r.IsChild {

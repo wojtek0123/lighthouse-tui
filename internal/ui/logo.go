@@ -32,5 +32,3 @@ const SmallLogo = white + "       ▄█▄\n" +
 	teal + "   ███████████\n" +
 	white + "   lighthouse" + yellow + "_\n" +
 	dim + "an unofficial TUI" + reset + "\n"
-
-var version = ""

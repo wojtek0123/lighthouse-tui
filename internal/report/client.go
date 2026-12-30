@@ -105,12 +105,12 @@ type Audit struct {
 	//   - 'notApplicable': the audit turned out to not apply to the page. Score is null and should be ignored.
 	//   - 'manual': The audit exists only to tell you to review something yourself. Score is null and should be ignored.
 	//   - 'error': There was an error while running the audit (check `errorMessage` for details). Score is null and should be ignored.
-	ScoreDisplayMode ScoreDisplayMode `json:"scoreDisplayMode"`
-	Details          details.Details  `json:"details,omitempty"`
-	NumericValue     *float64         `json:"numericValue"`
-	DisplayValue     *string          `json:"displayValue"`
-	Unit             *string          `json:"numericUnit"`
-	MetricSavings    *map[string]int  `json:"metricSavings"`
+	ScoreDisplayMode ScoreDisplayMode    `json:"scoreDisplayMode"`
+	Details          details.Details     `json:"details,omitempty"`
+	NumericValue     *float64            `json:"numericValue"`
+	DisplayValue     *string             `json:"displayValue"`
+	Unit             *string             `json:"numericUnit"`
+	MetricSavings    *map[string]float64 `json:"metricSavings"`
 	// Explanation explains why the audit failed on the test page.
 	Explanation *string `json:"explanation"`
 	// ScoreOptions includs p10 and median for calculating an audit's log-normal score.
