@@ -217,10 +217,8 @@ func (v *AuditView) renderTable(t *details.Table) {
 	}
 
 	headers := make([]table.Column, 0, len(t.Headings))
-
-	rows := []table.Row{}
-
 	cells := make([][]string, len(t.Items))
+	rows := []table.Row{}
 
 	for i := range cells {
 		cells[i] = make([]string, len(t.Headings))
@@ -240,8 +238,8 @@ func (v *AuditView) renderTable(t *details.Table) {
 		}
 	}
 
-	for i := 0; i < len(cells); i++ {
-		rows = append(rows, cells[i])
+	for _, cell := range cells {
+		rows = append(rows, cell)
 	}
 
 	v.table.SetColumns(headers)
@@ -259,8 +257,10 @@ func (v *AuditView) renderUnknownType(d details.Details) {
 	// footer := fmt.Sprintf("%3.f%% • ↑/↓ scroll • q quit", p.viewport.ScrollPercent()*100)
 }
 
+const titleText = "Title"
+
 var auditDetailsFieldsOrder = map[string]int{
-	"Title":           0,
+	titleText:         0,
 	"ID":              1,
 	"Description":     2,
 	"Score":           3,
@@ -278,7 +278,7 @@ func (v AuditView) renderSummary() string {
 	}
 
 	summary := map[string]string{
-		"Title":       v.audit.Title,
+		titleText:     v.audit.Title,
 		"ID":          v.audit.ID,
 		"Description": v.audit.Description,
 	}
@@ -303,7 +303,7 @@ func (v AuditView) renderSummary() string {
 			if i > 0 {
 				b.WriteString("\n")
 			}
-			fmt.Fprintf(&b, "%s: %d", key, metricSavings[key])
+			fmt.Fprintf(&b, "%s: %f", key, metricSavings[key])
 		}
 
 		summary["Metric savings"] = b.String()

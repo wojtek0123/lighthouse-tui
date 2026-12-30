@@ -64,8 +64,7 @@ type Model struct {
 	reportsStore   *store.ReportStore
 	summariesStore *store.SummaryStore
 
-	showModal bool
-	cmd       *runningCmd
+	cmd *runningCmd
 
 	active focusView
 	ready  bool
@@ -90,6 +89,14 @@ func InitialModel(sStore *store.SummaryStore, rStore *store.ReportStore) (Model,
 
 // Init returns tea.Cmd to keep up to date others views.
 func (m Model) Init() tea.Cmd {
+	return tea.Batch(
+		m.loadSummaries(),
+		GetLighthouseVersion(),
+		GetChromeVersion(),
+	)
+}
+
+func (m Model) loadSummaries() tea.Cmd {
 	summaries, err := m.summariesStore.List()
 
 	if err != nil {
@@ -107,23 +114,25 @@ func (m Model) Init() tea.Cmd {
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 
-	m.focusActiveView()
-
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "n":
-			m.showModal = true
+			if m.reportListView.ChromeVersion() == "" || m.reportListView.LhVersion() == "" {
+				return m, nil
+			}
+
+			m.active = modalView
 			return m, nil
 		case "ctrl+c", "q":
 			return m, tea.Quit
 		case escKey:
-			// TODO: when cmd is running user cannot leave details.
-			if m.showModal {
+			if m.active == modalView {
 				return m.closeModal()
-			} else if m.cmd != nil {
-				return m.stopRunning()
 			}
+			// else if m.cmd != nil {
+			// 	return m.stopRunning()
+			// }
 		}
 	case CloseModalMsg:
 		return m.closeModal()
@@ -233,14 +242,14 @@ func (m *Model) openReport(id uuid.UUID) (tea.Model, tea.Cmd) {
 	}
 }
 
-func (m *Model) stopRunning() (tea.Model, tea.Cmd) {
-	if m.cmd != nil {
-		m.cmd.cancel()
-		m.cmd = nil
-	}
-
-	return m, nil
-}
+// func (m *Model) stopRunning() (tea.Model, tea.Cmd) {
+// 	if m.cmd != nil {
+// 		m.cmd.cancel()
+// 		m.cmd = nil
+// 	}
+//
+// 	return m, nil
+// }
 
 // TODO: parse report in  goroutine using tea.Cmd.
 func (m *Model) fetchReport(output []byte) (tea.Model, tea.Cmd) {
@@ -288,13 +297,8 @@ func (m *Model) fetchReport(output []byte) (tea.Model, tea.Cmd) {
 	return m, insertSummary(summary)
 }
 
-func (m *Model) focusActiveView() {
-	m.reportListView.SetFocus(m.active == reportListView)
-	m.reportView.SetFocus(m.active == reportDetailsView)
-}
-
 func (m *Model) closeModal() (tea.Model, tea.Cmd) {
-	m.showModal = false
+	m.active = reportListView
 
 	return m, nil
 }
