@@ -1,4 +1,4 @@
-# 🗼 Lighthouse TUI (work in progress)
+# 🗼 Lighthouse TUI
 
 Unofficial lighthouse TUI app.
 
