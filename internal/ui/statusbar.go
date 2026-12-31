@@ -51,8 +51,8 @@ func (s *StatusBar) SetWidth(w int) {
 }
 
 // Height returns status bar height.
-func (s *StatusBar) Height() int {
-	return 1
+func (s StatusBar) Height() int {
+	return lipgloss.Height(s.View(""))
 }
 
 // View renders status bar layout.
