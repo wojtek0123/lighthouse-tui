@@ -29,12 +29,13 @@ type reportsViewKeyMap struct {
 	Down   key.Binding
 	Choose key.Binding
 	Toggle key.Binding
+	New    key.Binding
 	Help   key.Binding
 	Quit   key.Binding
 }
 
 func (k reportsViewKeyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.Up, k.Down, k.Choose, k.Toggle, k.Quit}
+	return []key.Binding{k.Up, k.Down, k.New, k.Choose, k.Toggle, k.Quit}
 }
 
 func (k reportsViewKeyMap) FullHelp() [][]key.Binding {
@@ -63,6 +64,10 @@ var reportsViewKeys = reportsViewKeyMap{
 	Help: key.NewBinding(
 		key.WithKeys("?"),
 		key.WithHelp("?", "toggle help"),
+	),
+	New: key.NewBinding(
+		key.WithKeys("n"),
+		key.WithHelp("n", "new report"),
 	),
 	Quit: key.NewBinding(
 		key.WithKeys("q", "ctrl+c"),
