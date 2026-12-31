@@ -98,6 +98,7 @@ func (v *ReportView) SetFocus(f bool) {
 	v.focused = f
 }
 
+// Help returns active view help.
 func (v ReportView) Help() string {
 	if v.activeView == listView {
 		return v.list.Help()

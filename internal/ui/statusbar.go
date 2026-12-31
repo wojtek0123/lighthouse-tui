@@ -8,32 +8,41 @@ import (
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/styles"
 )
 
-type reportStatus string
-
-const (
-	loadingState reportStatus = "Loading..."
-	errorState   reportStatus = "Error"
-	idleState    reportStatus = ""
+var (
+	loadingStateStyles = lipgloss.NewStyle().Foreground(styles.TextAccent)
+	errorStateStyles   = lipgloss.NewStyle().Foreground(styles.Error)
 )
 
 // StatusBar represents state of status bar of the bottom of app view.
 type StatusBar struct {
-	status  reportStatus
-	width   int
-	version string
+	loading, err bool
+	width        int
+	version      string
 }
 
 // NewStatusBar creates new instance of status bar.
 func NewStatusBar() *StatusBar {
 	return &StatusBar{
 		version: getVersion(),
-		status:  idleState,
+		loading: false,
+		err:     false,
 	}
 }
 
-// SetStatus sets status.
-func (s *StatusBar) SetStatus(state reportStatus) {
-	s.status = state
+// SetLoading sets loading state.
+func (s *StatusBar) SetLoading(l bool) {
+	s.loading = l
+	if l {
+		s.err = false
+	}
+}
+
+// SetError sets error state.
+func (s *StatusBar) SetError(e bool) {
+	s.err = e
+	if e {
+		s.loading = false
+	}
 }
 
 // SetWidth sets width of status bar.
@@ -49,23 +58,26 @@ func (s *StatusBar) Height() int {
 // View renders status bar layout.
 func (s StatusBar) View(help string) string {
 	status := ""
-	switch s.status {
-	case loadingState:
-		status = lipgloss.NewStyle().Foreground(styles.TextAccent).Render(string(s.status))
-	case errorState:
-		status = lipgloss.NewStyle().Foreground(styles.Error).Render(string(s.status))
+
+	switch {
+	case s.loading:
+		status = loadingStateStyles.Render("Loading...")
+	case s.err:
+		status = errorStateStyles.Render("Error")
 	}
 
 	left := help
 	if status != "" {
 		left = lipgloss.JoinHorizontal(lipgloss.Left, status, lipgloss.NewStyle().Foreground(styles.TextMuted).Render(" | "), help)
 	}
+
 	spare := s.width - lipgloss.Width(left) - lipgloss.Width(s.version)
 	return lipgloss.JoinHorizontal(lipgloss.Left, left, strings.Repeat(" ", max(spare, 0)), s.version)
 }
 
-func (s StatusBar) Status() reportStatus {
-	return s.status
+// Loading returns loading state.
+func (s StatusBar) Loading() bool {
+	return s.loading
 }
 
 func getVersion() string {

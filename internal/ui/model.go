@@ -121,7 +121,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "n":
-			if m.reportListView.ChromeVersion() == "" || m.reportListView.LhVersion() == "" || m.statusBar.Status() == loadingState {
+			if m.reportListView.ChromeVersion() == "" || m.reportListView.LhVersion() == "" || m.statusBar.Loading() {
 				return m, nil
 			}
 
@@ -137,6 +137,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m.closeModal()
 			} else if m.err != nil {
 				m.err = nil
+				m.statusBar.SetError(false)
 			}
 			// else if m.cmd != nil {
 			// 	return m.stopRunning()
@@ -145,7 +146,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case CloseModalMsg:
 		return m.closeModal()
 	case EnteredURLMsg:
-		m.statusBar.SetStatus(loadingState)
+		m.statusBar.SetLoading(true)
 		return m.generateReport(msg.URL)
 	// case RestartMsg:
 	// 	ctx, cancel := context.WithCancel(context.Background())
@@ -155,13 +156,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	//
 	// 	return m, tea.Batch(getLighthouseReport(cmd, msg.URL), m.hostnamesView.spinner.Tick)
 	case FetchedReportMsg:
-		m.statusBar.SetStatus(idleState)
+		m.statusBar.SetLoading(false)
 		return m.fetchReport(msg.output)
 	case tea.WindowSizeMsg:
 		m.setWindowSize(msg.Width, msg.Height)
 		return m, nil
 	case ErrMsg:
-		m.statusBar.SetStatus(errorState)
+		m.statusBar.SetError(true)
 		m.err = msg.err
 		return m, nil
 	case ReportSelectedMsg:
@@ -205,7 +206,7 @@ func (m Model) View() tea.View {
 
 	if m.err != nil {
 		// TODO: user cannot leave this screen. It should be a modal or in status bar.
-		v.SetContent(m.err.Error())
+		v.SetContent(lipgloss.NewStyle().Width(m.width).Render(m.err.Error()))
 		return v
 	}
 
