@@ -9,11 +9,12 @@ import (
 	"os/exec"
 	"regexp"
 	"runtime"
-	"runtime/debug"
 	"slices"
 	"strconv"
 	"uuid"
 
+	"charm.land/bubbles/v2/help"
+	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/wojtek0123/lighthouse-tui/internal/store"
@@ -23,9 +24,54 @@ import (
 
 const versionFlag = "--version"
 
+type reportsViewKeyMap struct {
+	Up     key.Binding
+	Down   key.Binding
+	Choose key.Binding
+	Toggle key.Binding
+	Help   key.Binding
+	Quit   key.Binding
+}
+
+func (k reportsViewKeyMap) ShortHelp() []key.Binding {
+	return []key.Binding{k.Up, k.Down, k.Choose, k.Toggle, k.Quit}
+}
+
+func (k reportsViewKeyMap) FullHelp() [][]key.Binding {
+	return [][]key.Binding{
+		{k.Up, k.Down, k.Choose, k.Toggle, k.Quit},
+	}
+}
+
+var reportsViewKeys = reportsViewKeyMap{
+	Up: key.NewBinding(
+		key.WithKeys("up", "k"),
+		key.WithHelp("↑/k", "move up"),
+	),
+	Down: key.NewBinding(
+		key.WithKeys("down", "j"),
+		key.WithHelp("↓/j", "move down"),
+	),
+	Choose: key.NewBinding(
+		key.WithKeys("enter"),
+		key.WithHelp("enter", "choose"),
+	),
+	Toggle: key.NewBinding(
+		key.WithKeys("space"),
+		key.WithHelp("space", "collapse/expand row"),
+	),
+	Help: key.NewBinding(
+		key.WithKeys("?"),
+		key.WithHelp("?", "toggle help"),
+	),
+	Quit: key.NewBinding(
+		key.WithKeys("q", "ctrl+c"),
+		key.WithHelp("q", "quit"),
+	),
+}
+
 var (
 	genericLabel = map[string]string{
-		"version":           "Version",
 		"chromeVersion":     "Chrome version",
 		"lighthouseVersion": "Lighthouse version",
 	}
@@ -85,7 +131,6 @@ type ReportsView struct {
 	visibleHeader bool
 	width, height int
 
-	version       string
 	lhVersion     string
 	chromeVersion string
 
@@ -97,6 +142,8 @@ type ReportsView struct {
 	bp      float64
 	seo     float64
 	agentic float64
+
+	help help.Model
 }
 
 // NewReportsView creates new instance of ReportListView.
@@ -107,9 +154,9 @@ func NewReportsView(summaryStore *store.SummaryStore, reportStore *store.ReportS
 		summaryStore:    summaryStore,
 		reportStore:     reportStore,
 		visibleHeader:   true,
-		version:         getVersion(),
 		chromeVersion:   "Checking...",
 		lhVersion:       "Checking...",
+		help:            help.New(),
 	}
 }
 
@@ -449,7 +496,6 @@ func (v ReportsView) renderGenericInfo(w int) string {
 
 	return lipgloss.NewStyle().Width(w).Render(lipgloss.JoinVertical(
 		lipgloss.Left,
-		field(genericLabel["version"], v.version, genericWidth),
 		field(genericLabel["chromeVersion"], chrome, genericWidth),
 		field(genericLabel["lighthouseVersion"], lh, genericWidth),
 	))
@@ -478,6 +524,7 @@ func (v *ReportsView) SetSize(w, h int) {
 	border := 2
 	innerW := w - border
 	v.expandableTable.SetWidth(innerW)
+	v.help.SetWidth(innerW)
 	v.updateTableHeaders(innerW)
 	v.calculateTableHeight()
 }
@@ -531,6 +578,11 @@ func (v *ReportsView) deleteRow() (*ReportsView, tea.Cmd) {
 
 	v.calculateLhStats()
 	return v, v.deleteHostname(hostname, ids)
+}
+
+// Help returns audit view help view of reports view keybinds.
+func (v ReportsView) Help() string {
+	return v.help.View(reportsViewKeys)
 }
 
 // GetLighthouseVersion creates goroutine to fetch lighthouse version.
@@ -593,13 +645,6 @@ func chromeVersion(ctx context.Context) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("chrome not found")
-}
-
-func getVersion() string {
-	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
-		return info.Main.Version
-	}
-	return "dev"
 }
 
 // func timeAgo(t time.Time) string {

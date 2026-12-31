@@ -7,6 +7,8 @@ import (
 	"maps"
 	"slices"
 
+	"charm.land/bubbles/v2/help"
+	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/table"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -18,6 +20,57 @@ import (
 )
 
 const baseMetricsCount = 5
+
+type auditsViewKeyMap struct {
+	Up          key.Binding
+	Down        key.Binding
+	Choose      key.Binding
+	Toggle      key.Binding
+	PreviousTab key.Binding
+	NextTab     key.Binding
+	Back        key.Binding
+}
+
+func (k auditsViewKeyMap) ShortHelp() []key.Binding {
+	return []key.Binding{k.Up, k.Down, k.Choose, k.Toggle, k.PreviousTab, k.NextTab, k.Back}
+}
+
+func (k auditsViewKeyMap) FullHelp() [][]key.Binding {
+	return [][]key.Binding{
+		{k.Up, k.Down, k.Choose, k.Toggle, k.PreviousTab, k.NextTab, k.Back},
+	}
+}
+
+var auditsViewKeys = auditsViewKeyMap{
+	Up: key.NewBinding(
+		key.WithKeys("up", "k"),
+		key.WithHelp("↑/k", "move up"),
+	),
+	Down: key.NewBinding(
+		key.WithKeys("down", "j"),
+		key.WithHelp("↓/j", "move down"),
+	),
+	Choose: key.NewBinding(
+		key.WithKeys("enter"),
+		key.WithHelp("enter", "choose"),
+	),
+	Toggle: key.NewBinding(
+		key.WithKeys("h"),
+		key.WithHelp("h", "toggle header"),
+	),
+	PreviousTab: key.NewBinding(
+		key.WithKeys("["),
+		key.WithHelp("[", "previous tab"),
+	),
+	NextTab: key.NewBinding(
+		key.WithKeys("]"),
+		key.WithHelp("]", "next tab"),
+	),
+	Back: key.NewBinding(
+		key.WithKeys("esc"),
+		key.WithHelp("esc", "back"),
+	),
+}
 
 type metric struct {
 	value string
@@ -53,6 +106,7 @@ type AuditsView struct {
 	header     *ReportHeader
 	tabs       *components.Tab
 	table      table.Model
+	help       help.Model
 
 	width  int
 	height int
@@ -73,6 +127,7 @@ func NewAuditsView(reportStore *store.ReportStore) *AuditsView {
 		header:      NewReportHeader(),
 		showHeader:  true,
 		reportStore: reportStore,
+		help:        help.New(),
 	}
 }
 
@@ -85,7 +140,7 @@ func (v *AuditsView) Update(msg tea.Msg) (*AuditsView, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
-		case "c":
+		case "h":
 			v.showHeader = !v.showHeader
 			v.updateTableHeight()
 			return v, nil
@@ -389,11 +444,17 @@ func (v AuditsView) changeAudit() tea.Cmd {
 	}
 }
 
+// Help returns audit view help view of audits view keybinds.
+func (v AuditsView) Help() string {
+	return v.help.View(auditsViewKeys)
+}
+
 // SetSize sets width and height.
 func (v *AuditsView) SetSize(w, h int) {
 	v.width = w
 	v.height = h
 
+	v.help.SetWidth(w)
 	v.tabs.SetWidth(w)
 	v.header.SetWidth(w)
 	v.table.SetWidth(w)

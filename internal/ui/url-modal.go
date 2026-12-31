@@ -69,7 +69,7 @@ func NewURLModal() *URLModal {
 	ti.Placeholder = "Enter URL"
 	ti.SetVirtualCursor(true)
 	ti.Focus()
-	ti.SetValue("https://wojciechpietraszuk.vercel.app")
+	ti.SetValue("")
 
 	return &URLModal{input: ti}
 }

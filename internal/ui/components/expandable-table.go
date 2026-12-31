@@ -82,7 +82,7 @@ func (t *ExpandableTable) Update(msg tea.Msg) (*ExpandableTable, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
-		case "space":
+		case "space", "enter":
 			t.Toggle(t.cursor)
 		case "j", "down":
 			t.MoveUp()

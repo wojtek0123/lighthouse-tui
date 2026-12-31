@@ -98,6 +98,14 @@ func (v *ReportView) SetFocus(f bool) {
 	v.focused = f
 }
 
+func (v ReportView) Help() string {
+	if v.activeView == listView {
+		return v.list.Help()
+	}
+
+	return v.details.Help()
+}
+
 // SetSize sets width and height.
 func (v *ReportView) SetSize(w, h int) {
 	v.width = w

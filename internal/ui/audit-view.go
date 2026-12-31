@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"charm.land/bubbles/v2/help"
+	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/table"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
@@ -17,6 +19,42 @@ import (
 	"github.com/wojtek0123/lighthouse-tui/internal/report/details"
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/styles"
 )
+
+type auditViewKeyMap struct {
+	Up         key.Binding
+	Down       key.Binding
+	Fullscreen key.Binding
+	Back       key.Binding
+}
+
+func (k auditViewKeyMap) ShortHelp() []key.Binding {
+	return []key.Binding{k.Up, k.Down, k.Fullscreen, k.Back}
+}
+
+func (k auditViewKeyMap) FullHelp() [][]key.Binding {
+	return [][]key.Binding{
+		{k.Up, k.Down, k.Fullscreen, k.Back},
+	}
+}
+
+var auditViewKeys = auditViewKeyMap{
+	Up: key.NewBinding(
+		key.WithKeys("up", "k"),
+		key.WithHelp("↑/k", "move up"),
+	),
+	Down: key.NewBinding(
+		key.WithKeys("down", "j"),
+		key.WithHelp("↓/j", "move down"),
+	),
+	Fullscreen: key.NewBinding(
+		key.WithKeys("f"),
+		key.WithHelp("f", "toggle fullscreen"),
+	),
+	Back: key.NewBinding(
+		key.WithKeys("esc"),
+		key.WithHelp("esc", "back"),
+	),
+}
 
 // FullscreenMsg is a Bubble Tea message dispatched when fullscreen mode has changed.
 type FullscreenMsg struct {
@@ -42,6 +80,8 @@ type AuditView struct {
 	table    table.Model
 	viewport viewport.Model
 	text     string
+
+	help help.Model
 
 	width, height, detailsHeight int
 }
@@ -70,6 +110,7 @@ func NewAuditView() *AuditView {
 		table:      table.New(table.WithFocused(true), table.WithStyles(s)),
 		viewport:   vp,
 		fullscreen: false,
+		help:       help.New(),
 	}
 }
 
@@ -130,6 +171,11 @@ func (v AuditView) View() string {
 	return lipgloss.JoinVertical(lipgloss.Left, summary, content)
 }
 
+// Help returns audit view help view of audit view keybinds.
+func (v AuditView) Help() string {
+	return v.help.View(auditViewKeys)
+}
+
 // HasAudit returns whether audit is assigned.
 func (v AuditView) HasAudit() bool {
 	return v.audit != nil
@@ -182,6 +228,7 @@ func (v *AuditView) SetHeight(h int) {
 func (v *AuditView) SetWidth(w int) {
 	v.width = w
 
+	v.help.SetWidth(w)
 	v.viewport.SetWidth(w)
 	v.table.SetWidth(w)
 
