@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/wojtek0123/lighthouse-tui/internal/report"
 	"github.com/wojtek0123/lighthouse-tui/internal/store"
 	"github.com/wojtek0123/lighthouse-tui/internal/ui/styles"
@@ -60,6 +61,7 @@ type Model struct {
 	reportView     *ReportView
 	modal          *URLModal
 	reportListView *ReportsView
+	statusBar      *StatusBar
 
 	reportsStore   *store.ReportStore
 	summariesStore *store.SummaryStore
@@ -71,7 +73,7 @@ type Model struct {
 	width  int
 	height int
 
-	error error
+	err error
 }
 
 // InitialModel creates initial state of the app.
@@ -80,6 +82,7 @@ func InitialModel(sStore *store.SummaryStore, rStore *store.ReportStore) (Model,
 		reportListView: NewReportsView(sStore, rStore),
 		reportView:     NewReportView(rStore),
 		modal:          NewURLModal(),
+		statusBar:      NewStatusBar(),
 		ready:          false,
 		reportsStore:   rStore,
 		summariesStore: sStore,
@@ -118,17 +121,23 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "n":
-			if m.reportListView.ChromeVersion() == "" || m.reportListView.LhVersion() == "" {
+			if m.reportListView.ChromeVersion() == "" || m.reportListView.LhVersion() == "" || m.statusBar.Loading() {
 				return m, nil
 			}
 
 			m.active = modalView
 			return m, nil
 		case "ctrl+c", "q":
+			if m.cmd != nil {
+				m.cmd.cancel()
+			}
 			return m, tea.Quit
 		case escKey:
 			if m.active == modalView {
 				return m.closeModal()
+			} else if m.err != nil {
+				m.err = nil
+				m.statusBar.SetError(false)
 			}
 			// else if m.cmd != nil {
 			// 	return m.stopRunning()
@@ -137,6 +146,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case CloseModalMsg:
 		return m.closeModal()
 	case EnteredURLMsg:
+		m.statusBar.SetLoading(true)
 		return m.generateReport(msg.URL)
 	// case RestartMsg:
 	// 	ctx, cancel := context.WithCancel(context.Background())
@@ -146,12 +156,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	//
 	// 	return m, tea.Batch(getLighthouseReport(cmd, msg.URL), m.hostnamesView.spinner.Tick)
 	case FetchedReportMsg:
+		m.statusBar.SetLoading(false)
 		return m.fetchReport(msg.output)
 	case tea.WindowSizeMsg:
 		m.setWindowSize(msg.Width, msg.Height)
 		return m, nil
 	case ErrMsg:
-		m.error = msg.err
+		m.statusBar.SetError(true)
+		m.err = msg.err
 		return m, nil
 	case ReportSelectedMsg:
 		return m.openReport(msg.ID)
@@ -192,17 +204,19 @@ func (m Model) View() tea.View {
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
 
-	if m.error != nil {
+	if m.err != nil {
 		// TODO: user cannot leave this screen. It should be a modal or in status bar.
-		v.SetContent(m.error.Error())
+		v.SetContent(lipgloss.NewStyle().Width(m.width).Render(m.err.Error()))
 		return v
 	}
 
 	switch m.active {
 	case reportListView:
-		v.SetContent(RenderPane("Reports", m.reportListView.View(), m.width, m.height, true))
+		help := m.reportListView.Help()
+		v.SetContent(lipgloss.JoinVertical(lipgloss.Top, RenderPane("Reports", m.reportListView.View(), m.width, m.height, true), m.statusBar.View(help)))
 	case reportDetailsView:
-		v.SetContent(m.reportView.View())
+		help := m.reportView.Help()
+		v.SetContent(lipgloss.JoinVertical(lipgloss.Top, m.reportView.View(), m.statusBar.View(help)))
 	case modalView:
 		v.SetContent(m.modal.View(m.width, m.height))
 	}
@@ -214,16 +228,18 @@ func (m Model) View() tea.View {
 }
 
 func (m *Model) setWindowSize(w, h int) {
+	statusH := m.statusBar.Height()
 	m.ready = true
 	m.width = w
-	m.height = h
+	m.height = h - statusH
 
 	borderSize := 2
 	innerW := w - borderSize
-	innerH := h - borderSize
+	innerH := h - borderSize - statusH
 
 	m.reportListView.SetSize(innerW, innerH)
-	m.reportView.SetSize(w, h)
+	m.reportView.SetSize(w, h-statusH)
+	m.statusBar.SetWidth(w)
 }
 
 func (m *Model) openReport(id uuid.UUID) (tea.Model, tea.Cmd) {
