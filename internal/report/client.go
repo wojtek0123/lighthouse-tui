@@ -9,10 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
 	"os/exec"
 	"slices"
-	"syscall"
 	"time"
 
 	"github.com/wojtek0123/lighthouse-tui/internal/report/details"
@@ -235,25 +233,16 @@ func RunLighthouse(ctx context.Context, target string) ([]byte, error) {
 		"--output=json",
 		"--chrome-flags=--headless=new",
 	)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 
-	cmd.Cancel = func() error {
-		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGINT)
-		if err == nil {
-			return nil
-		}
-		if errors.Is(err, syscall.ESRCH) {
-			return os.ErrProcessDone
-		}
-		return fmt.Errorf("lighthouse cancel: %w", err)
-	}
+	setupCancel(cmd)
+
 	cmd.WaitDelay = 5 * time.Second
 
 	output, err := cmd.Output()
 
 	// Kill anything left in the group after cancellation
 	if ctx.Err() != nil && cmd.Process != nil {
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		killLeftovers(cmd)
 	}
 
 	if err != nil {

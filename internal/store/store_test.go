@@ -24,17 +24,18 @@ func TestDefaultDir(t *testing.T) {
 	t.Run("builds path under home dir", func(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv(homeEnvVar(), home)
-		got, err := DefaultDir()
-
-		if err != nil {
-			t.Fatalf("DefaultDir() error = %v", err)
-		}
 
 		want := filepath.Join(home, ".local", "share", app)
 		if runtime.GOOS == windowsOS {
-			want = filepath.Join(home, "AppData", "Local")
+			localAppData := filepath.Join(home, "AppData", "Local")
+			t.Setenv("LOCALAPPDATA", localAppData)
+			want = filepath.Join(localAppData, app)
 		}
 
+		got, err := DefaultDir()
+		if err != nil {
+			t.Fatalf("DefaultDir() error = %v", err)
+		}
 		if got != want {
 			t.Errorf("DefaultDir() = %q, want %q", got, want)
 		}
@@ -99,7 +100,8 @@ func TestDefaultDir(t *testing.T) {
 			t.Skip("only windows test, you have wrong os")
 		}
 		home := t.TempDir()
-		t.Setenv("LOCALAPPDATA", home)
+		localAppData := filepath.Join(home, "AppData", "Local")
+		t.Setenv("LOCALAPPDATA", localAppData)
 		got, err := DefaultDir()
 
 		if err != nil {
@@ -114,19 +116,20 @@ func TestDefaultDir(t *testing.T) {
 
 	t.Run("windows NO LOCALAPPDATA env", func(t *testing.T) {
 		if runtime.GOOS != windowsOS {
-			t.Skip("only windows test, you have wrong os")
+			t.Skip("windows-only test")
 		}
-		t.Setenv("LOCALAPPDATA", "")
 		home := t.TempDir()
-		got, err := DefaultDir()
+		t.Setenv("USERPROFILE", home)
+		t.Setenv("LOCALAPPDATA", "")
 
+		got, err := DefaultDir()
 		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
+			t.Fatalf("DefaultDir() error = %v", err)
 		}
 
 		want := filepath.Join(home, "AppData", "Local", app)
 		if got != want {
-			t.Fatalf("expected different app dir path")
+			t.Errorf("DefaultDir() = %q, want %q", got, want)
 		}
 	})
 }

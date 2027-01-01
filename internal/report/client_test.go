@@ -7,7 +7,6 @@ import (
 	"math"
 	"os"
 	"os/exec"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -88,24 +87,8 @@ var reportJSON = []byte(`{
   }
 }`)
 
-//nolint:unused
-func killGroup(pid int) error {
-	err := syscall.Kill(-pid, syscall.SIGKILL)
-	if errors.Is(err, syscall.ESRCH) {
-		return os.ErrProcessDone
-	}
-	return fmt.Errorf("kill group: %w", err)
-}
-
-//nolint:unused
-func runTestLighthouse(ctx context.Context, url string) ([]byte, error) {
-	return run(ctx, killGroup, "npx", "lighthouse", url,
-		"--quiet", "--output=json", "--chrome-flags=--headless=new")
-}
-
 func run(ctx context.Context, kill func(int) error, name string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, name, args...) // #nosec G204
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.WaitDelay = time.Second
 
 	var cancelErr error
@@ -119,6 +102,13 @@ func run(ctx context.Context, kill func(int) error, name string, args ...string)
 		return nil, fmt.Errorf("run %s: %w", name, errors.Join(ctx.Err(), cancelErr, err))
 	}
 	return output, nil
+}
+
+// Stands in for "sleep 30" on every OS.
+func Test_helperProcess(_ *testing.T) {
+	if os.Getenv("WANT_HELPER_SLEEP") == "1" {
+		time.Sleep(30 * time.Second)
+	}
 }
 
 func Test_runLighthouse(t *testing.T) {
