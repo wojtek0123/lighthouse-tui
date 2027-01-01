@@ -9,7 +9,8 @@ before:
 
 builds:
   - main: ./cmd/lighthouse-tui
-  - env:
+    binary: lighthouse-tui
+    env:
       - CGO_ENABLED=0
     targets:
       - linux_amd64
