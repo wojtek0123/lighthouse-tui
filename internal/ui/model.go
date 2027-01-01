@@ -77,12 +77,12 @@ type Model struct {
 }
 
 // InitialModel creates initial state of the app.
-func InitialModel(sStore *store.SummaryStore, rStore *store.ReportStore) (Model, error) {
+func InitialModel(version string, sStore *store.SummaryStore, rStore *store.ReportStore) (Model, error) {
 	return Model{
 		reportListView: NewReportsView(sStore, rStore),
 		reportView:     NewReportView(rStore),
 		modal:          NewURLModal(),
-		statusBar:      NewStatusBar(),
+		statusBar:      NewStatusBar(version),
 		ready:          false,
 		reportsStore:   rStore,
 		summariesStore: sStore,

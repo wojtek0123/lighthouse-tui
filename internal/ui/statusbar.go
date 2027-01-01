@@ -21,9 +21,9 @@ type StatusBar struct {
 }
 
 // NewStatusBar creates new instance of status bar.
-func NewStatusBar() *StatusBar {
+func NewStatusBar(version string) *StatusBar {
 	return &StatusBar{
-		version: getVersion(),
+		version: version,
 		loading: false,
 		err:     false,
 	}
@@ -78,11 +78,4 @@ func (s StatusBar) View(help string) string {
 // Loading returns loading state.
 func (s StatusBar) Loading() bool {
 	return s.loading
-}
-
-func getVersion() string {
-	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
-		return info.Main.Version
-	}
-	return "dev"
 }

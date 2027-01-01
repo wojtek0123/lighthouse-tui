@@ -5,13 +5,35 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"runtime/debug"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/wojtek0123/lighthouse-tui/internal/store"
 	"github.com/wojtek0123/lighthouse-tui/internal/ui"
 )
 
+var (
+	version = "dev"
+	commit  = "none"
+	date    = "unknown"
+)
+
+func getVersion() string {
+	if version != "dev" {
+		return version
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		return info.Main.Version
+	}
+	return version
+}
+
 func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "--version" || os.Args[1] == "-v") {
+		fmt.Println("lighthouse-tui", getVersion())
+		return
+	}
+
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "fatal:", err)
 		os.Exit(1)
@@ -59,7 +81,7 @@ func run() (err error) {
 		}
 	}()
 
-	model, err := ui.InitialModel(sStore, rStore)
+	model, err := ui.InitialModel(version, sStore, rStore)
 
 	if err != nil {
 		return fmt.Errorf("initial model: %w", err)
