@@ -9,12 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
 	"os/exec"
-	"runtime"
 	"slices"
-	"strconv"
-	"syscall"
 	"time"
 
 	"github.com/wojtek0123/lighthouse-tui/internal/report/details"
