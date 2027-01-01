@@ -24,17 +24,18 @@ func TestDefaultDir(t *testing.T) {
 	t.Run("builds path under home dir", func(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv(homeEnvVar(), home)
-		got, err := DefaultDir()
-
-		if err != nil {
-			t.Fatalf("DefaultDir() error = %v", err)
-		}
 
 		want := filepath.Join(home, ".local", "share", app)
 		if runtime.GOOS == windowsOS {
-			want = filepath.Join(home, "AppData", "Local")
+			localAppData := filepath.Join(home, "AppData", "Local")
+			t.Setenv("LOCALAPPDATA", localAppData)
+			want = filepath.Join(localAppData, app)
 		}
 
+		got, err := DefaultDir()
+		if err != nil {
+			t.Fatalf("DefaultDir() error = %v", err)
+		}
 		if got != want {
 			t.Errorf("DefaultDir() = %q, want %q", got, want)
 		}
