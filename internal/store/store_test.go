@@ -100,7 +100,8 @@ func TestDefaultDir(t *testing.T) {
 			t.Skip("only windows test, you have wrong os")
 		}
 		home := t.TempDir()
-		t.Setenv("LOCALAPPDATA", home)
+		localAppData := filepath.Join(home, "AppData", "Local")
+		t.Setenv("LOCALAPPDATA", localAppData)
 		got, err := DefaultDir()
 
 		if err != nil {
@@ -117,7 +118,6 @@ func TestDefaultDir(t *testing.T) {
 		if runtime.GOOS != windowsOS {
 			t.Skip("only windows test, you have wrong os")
 		}
-		t.Setenv("LOCALAPPDATA", "")
 		home := t.TempDir()
 		got, err := DefaultDir()
 
