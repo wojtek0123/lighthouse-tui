@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"runtime/debug"
 	"strings"
 
 	"charm.land/lipgloss/v2"
