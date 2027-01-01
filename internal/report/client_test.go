@@ -104,8 +104,8 @@ func run(ctx context.Context, kill func(int) error, name string, args ...string)
 	return output, nil
 }
 
-// Stands in for "sleep 30" on every OS
-func Test_helperProcess(t *testing.T) {
+// Stands in for "sleep 30" on every OS.
+func Test_helperProcess(_ *testing.T) {
 	if os.Getenv("WANT_HELPER_SLEEP") == "1" {
 		time.Sleep(30 * time.Second)
 	}
