@@ -38,7 +38,7 @@ Before running **Lighthouse TUI**, ensure you have:
 ### Via `go install`
 
 ```bash
-go install github.com/wojtek0123/lighthouse-tui@latest
+go install github.com/wojtek0123/lighthouse-tui/cmd/lighthouse-tui@latest
 ```
 
 ### From Source
